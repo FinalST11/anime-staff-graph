@@ -32,6 +32,10 @@ const wyear = j => +wd(j, 4);
 const wlink = j => `<button class="lnk" data-wk="${j}">${esc(wname(j))}</button>`;
 const wext = j => `<a href="https://bgm.tv/subject/${W[j][0]}" target="_blank" rel="noopener">${T("Bangumi 页面")}</a>`;
 const roles = m => G.filter((g, b) => m & (1 << b)).map(g => g[1]);
+const bare = n => n.replace(/[（(][^）)]*[）)]$/, '').trim();
+// short studio name for team labels: drop city prefix and corporate suffixes of Chinese company names
+const shortS = s => { const n = sname(s); if (!/有限|公司/.test(n)) return n;
+  return n.replace(/(股份)?有限(责任)?公司$/, '').replace(/(文化传播|文化传媒|影视文化投资|文化科技|数字科技|动漫设计|动漫文化传播|动漫科技|文化发展|文化创意|科技|影业|文化|动漫|动画制作|动画)+$/, '').replace(/^(北京|上海|广州|杭州|重庆|深圳市?|天津市?|成都|长沙|长春|苏州|武汉|南京|广东|华强方特（深圳）)/, '') || n; };
 const teamName = t => teamInfo[t] ? teamInfo[t].label : T("小型或零散群体");
 
 const kf = j => W[j][8] || null;
@@ -64,8 +68,10 @@ function init() {
   sByBgm = new Map(S.map((x, i) => [x[0], i]));
   wBySid = new Map(W.map((w, j) => [w[0], j]));
   for (const c of INS.comms) {
-    const st = c.studios.slice(0, 2).map(x => sname(x[0])).join(' / ');
-    teamInfo[c.id] = { label: `${st || T("无公司信息")} · ${pname(c.top[0])}${T("等")}`, c };
+    // name = lead studio (only if it holds ≥20% of the team's credits, else "multi-studio") + the director at the team's core, else its most representative work
+    const st = c.conc.length ? c.conc.map(x => shortS(x)).join(' / ') : T("跨公司") + (c.anim >= .8 ? T("原画群") : '');
+    const who = c.lead != null ? T("{0}组").replace('{0}', bare(pname(c.lead))) : c.rep.length ? (LANG === 'en' ? `“${wname(c.rep[0])}”` : LANG === 'ja' ? `『${wname(c.rep[0])}』` : `《${wname(c.rep[0])}》`) : '';
+    teamInfo[c.id] = { label: `${st} · ${who}`, c };
   }
   const rf = $('rolef');
   rf.innerHTML += G.map((g, b) => `<option value="${1 << b}">${esc(g[1])}</option>`).join('');
@@ -690,9 +696,9 @@ function renderTeams() {
   
   $('teamList').innerHTML = C.slice(0, 24).map((c, k) => `<div class="card${k >= 9 ? ' more' : ''}"><h3>${esc(teamName(c.id))}</h3>
     <div class="small mute">${fmt(c.size)} ${T("人 · 近十年")} ${fmt(c.credits)} ${T("条署名")}</div>
-    <p class="small" style="margin:8px 0 4px">${T("核心成员：")}${c.top.slice(0, 6).map(i => plink(i)).join(T("、"))}</p>
+    <p class="small" style="margin:8px 0 4px">${T("核心成员：")}${(c.lead != null ? [c.lead, ...c.top.filter(x => x !== c.lead)] : c.top).slice(0, 6).map(i => plink(i)).join(T("、"))}</p>
     <p class="small" style="margin:4px 0">${T("公司：")}${c.studios.slice(0, 3).map(([s, n, sh]) => `${slink(s)} ${pct(sh)}`).join(T("，"))}</p>
-    <p class="small" style="margin:4px 0">${T("代表作：")}${c.works.slice(0, 3).map(([sid]) => { const j = W.findIndex(w => w[0] === sid); return j >= 0 ? wlink(j) : ''; }).join(T("、"))}</p></div>`).join('');
+    <p class="small" style="margin:4px 0">${T("代表作：")}${c.rep.map(j => wlink(j)).join(T("、"))}</p></div>`).join('');
 }
 
 function renderEvals() {
