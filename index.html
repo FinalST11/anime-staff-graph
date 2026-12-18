@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>动画制作人员关系图</title>
-<meta name="claude:search" content="An interactive explorer of Japanese and Chinese anime production staff built from the Bangumi wiki data dump, with ufotable works supplemented by per-episode credits from KeyFrame Staff List. Search a director, animator or writer to see a force-directed network of who they share credits with, their career timeline by role, core teams found by community detection, studio talent flows, and backtested predictions of future collaborators and studios. Dark navy map-like look; similar to a staff credit graph or sakuga staff tracker.">
+<meta name="claude:search" content="An interactive explorer of Japanese and Chinese anime production staff built from the Bangumi wiki data dump, with ufotable works supplemented by per-episode credits from KeyFrame Staff List. Search a director, animator, writer or animation studio to see a force-directed network of who they share credits with, which studios share staff, their career timeline by role, core teams found by community detection, studio talent flows, and backtested predictions of future collaborators and studios. Dark navy map-like look; similar to a staff credit graph or sakuga staff tracker.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -39,7 +39,7 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
 <header class="wrap">
   <h1>动画制作人员关系图</h1>
   <p id="lede">把 Bangumi 上 2000–2027 年动画条目的制作人员表连成一张网：谁和谁经常同署名，属于哪个班底，在哪些公司之间流动，以及接下来可能和谁再次合作。</p>
-  <div id="search"><input id="q" type="search" placeholder="搜索制作人员：中文名或日文名，如 中山龙、吉田玲子" autocomplete="off" aria-label="搜索制作人员"><div id="sug" role="listbox"></div></div>
+  <div id="search"><input id="q" type="search" placeholder="搜索制作人员或公司，如 中山龙、ufotable、MAPPA" autocomplete="off" aria-label="搜索制作人员或公司"><div id="sug" role="listbox"></div></div>
   <div id="load">正在载入数据…</div>
 </header>
 
@@ -85,7 +85,7 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
       <label style="min-height:44px"><input type="checkbox" id="sameep" style="width:20px;height:20px;accent-color:var(--pink)"> 只算同一集（有逐集数据的作品）</label>
     </div>
     <svg id="svg" role="img" aria-label="合作关系图"></svg>
-    <p class="note" style="padding:0 10px">越靠近中心，共同署名的作品越多；线越粗，作品越多。点圆点切换人物，点连线看共同作品。颜色是班底：</p>
+    <p class="note" id="gnote" style="padding:0 10px"></p>
     <div id="teams" style="padding-top:0"></div>
   </div>
   <aside id="side" aria-live="polite"><p class="mute">选择一位制作人员。</p></aside>
@@ -116,6 +116,16 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
     <div class="card"><h3>跨班底的"桥梁"人物</h3><p class="note" style="margin-top:0">合作强度排前 10%、且合作对象最分散的人。参与系数越接近 1，合作越均匀地分布在不同的群。</p><div id="bridges"></div><p class="note" id="bridgeNote"></p></div>
     <div class="card"><h3>合作对象最多的人（2017–2026）</h3><p class="note" style="margin-top:0">至少共同署名 2 部作品的不同人数（只算近十年至少 3 部作品的人）。</p><div id="hubs"></div></div>
   </div>
+</div></section>
+
+<style>
+#studioList th,#studioList td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+#studioList th{font-size:13px;color:var(--mute);font-weight:400}
+</style>
+<section class="band"><div class="wrap">
+  <h2>公司</h2>
+  <p id="studioLede"></p>
+  <div class="card scroll" id="studioList"></div>
 </div></section>
 
 <section class="band"><div class="wrap">
