@@ -8,7 +8,7 @@ const pct = x => Math.round(x * 100) + '%';
 const PLAT = {1:'TV',2:'OVA',3:T("剧场版"),5:'WEB'};
 const COLORS = ['#D23A2A','#2B5EC2','#3E8E4F','#E08A1E','#7D4CB0','#1C8C8C','#8B5A2B','#D9578F','#8A8F2A','#56708A'];
 
-let NEN = null, W, P, S, PRED, INS, W2, G, pw, byBgm, sByBgm, wBySid, teamInfo = {};
+let NEN = null, COMP = null, W, P, S, PRED, INS, W2, G, pw, byBgm, sByBgm, wBySid, teamInfo = {};
 const last = { p: null, s: null, w: null }, crumbs = [];
 let focus = null, mode = 'p', watch = [];
 try { watch = JSON.parse(localStorage.getItem('staffgraph.watch') || '[]'); } catch (e) {}
@@ -80,14 +80,14 @@ $('q').addEventListener('input', () => {
   const q = $('q').value.trim().toLowerCase(), box = $('sug');
   if (!q || !P) { box.style.display = 'none'; return; }
   const hits = [];
-  for (let i = 0; i < P.length && hits.length < 400; i++) if (P[i][1].toLowerCase().includes(q) || P[i][2].toLowerCase().includes(q)) hits.push(i);
+  for (let i = 0; i < P.length && hits.length < 400; i++) if (P[i][1].toLowerCase().includes(q) || P[i][2].toLowerCase().includes(q) || (NEN?.p[i] || '').toLowerCase().includes(q)) hits.push(i);
   hits.sort((a, b) => P[b][4] - P[a][4]);
-  const sh = []; for (let i = 0; i < S.length; i++) if (sw[i].length && (S[i][1].toLowerCase().includes(q) || S[i][2].toLowerCase().includes(q))) sh.push(i);
-  sh.sort((a, b) => sw[b].length - sw[a].length);
-  const wh = []; for (let j = 0; j < W.length && wh.length < 300; j++) if (W[j][1].toLowerCase().includes(q) || W[j][2].toLowerCase().includes(q)) wh.push(j);
+  const sh = []; for (let i = 0; i < S.length; i++) if (compSize(i) && (S[i][1].toLowerCase().includes(q) || S[i][2].toLowerCase().includes(q) || (NEN?.s[i] || '').toLowerCase().includes(q))) sh.push(i);
+  sh.sort((a, b) => compSize(b) - compSize(a));
+  const wh = []; for (let j = 0; j < W.length && wh.length < 300; j++) if (W[j][1].toLowerCase().includes(q) || W[j][2].toLowerCase().includes(q) || (NEN?.w[j] || '').toLowerCase().includes(q)) wh.push(j);
   wh.sort((a, b) => W[b][7] - W[a][7]);
   const nw = Math.min(4, wh.length), ns = Math.min(3, sh.length);
-  box.innerHTML = wh.slice(0, nw).map(j => `<button data-wk="${j}" role="option"><span>${esc(wname(j))} <span class="tag" style="border-color:var(--sky);color:var(--sky)">${T("作品")}</span></span><span class="mute small">${[wd(j, 4), PLAT[W[j][4]], W[j][5].length ? sname(W[j][5][0]) : ''].filter(Boolean).map(esc).join(' · ')}</span></button>`).join('') + sh.slice(0, ns).map(i => `<button data-s="${i}" role="option"><span>${esc(sfull(i))} <span class="tag new">${T("公司")}</span></span><span class="mute small">${sw[i].length} ${T("部作品")}</span></button>`).join('') +
+  box.innerHTML = wh.slice(0, nw).map(j => `<button data-wk="${j}" role="option"><span>${esc(wname(j))} <span class="tag" style="border-color:var(--sky);color:var(--sky)">${T("作品")}</span></span><span class="mute small">${[wd(j, 4), PLAT[W[j][4]], W[j][5].length ? sname(W[j][5][0]) : ''].filter(Boolean).map(esc).join(' · ')}</span></button>`).join('') + sh.slice(0, ns).map(i => `<button data-s="${i}" role="option"><span>${esc(sfull(i))} <span class="tag new">${T("公司")}</span></span><span class="mute small">${compSize(i)} ${T("部作品")}</span></button>`).join('') +
     hits.slice(0, 12 - nw - ns).map(i => `<button data-p="${i}" role="option"><span>${esc(pfull(i))}</span><span class="mute small">${P[i][4]} ${T("部 ·")} ${esc(roles(P[i][7]).slice(0, 2).join('/'))}</span></button>`).join('') || `<div class="mute small" style="padding:12px">${T("没有找到")}</div>`;
   box.style.display = 'block';
 });
@@ -123,6 +123,7 @@ document.addEventListener('click', e => {
   if (sh) { showShared(+sh.dataset.shared); return; }
   if (!e.target.closest('#search')) $('sug').style.display = 'none';
 });
+$('lens').addEventListener('change', () => { lens = $('lens').value; if (mode === 's' && focus != null) { draw(); renderStudio(focus); } });
 for (const id of ['range', 'rolef', 'topn', 'sameep']) $(id).addEventListener('change', () => { if (focus != null) { draw(); panel(); } });
 function route() {
   const h = location.hash.match(/^#([psw])-(-?\d+)$/); if (!h) return false;
@@ -158,7 +159,7 @@ function switchMode(t) {
 }
 // breadcrumb trail + mode tabs
 function nav(t, id) {
-  last[t] = id; $('side').scrollTop = 0;
+  last[t] = id; $('side').scrollTop = 0; $('gbox').dataset.view = t;
   const k = crumbs.findIndex(c => c.t === t && c.id === id); if (k >= 0) crumbs.splice(k, 1);
   crumbs.push({ t, id }); while (crumbs.length > 8) crumbs.shift();
   const nm = c => c.t === 'p' ? pname(c.id) : c.t === 's' ? sname(c.id) : wname(c.id);
@@ -227,8 +228,13 @@ function render(sp) {
   });
   svg.call(zoom).on('dblclick.zoom', null);
   render.zoom = how => how === 'fit' ? svg.transition().duration(300).call(zoom.transform, d3.zoomIdentity) : svg.transition().duration(250).call(zoom.scaleBy, how === 'in' ? 1.5 : 1 / 1.5);
-  const ls = gl.selectAll('line').data(links).join('line')
-    .attr('stroke', d => d.ego ? '#5E636A' : '#9AA0A6').attr('stroke-opacity', d => d.ego ? .45 : .3)
+  // arrowheads (one marker per colour) sit at the middle of directed edges
+  const defs = svg.append('defs'), mk = new Map();
+  const marker = c => { if (!mk.has(c)) { const id = 'arr' + mk.size; defs.append('marker').attr('id', id).attr('viewBox', '0 -5 10 10').attr('refX', 5).attr('refY', 0).attr('markerWidth', 7).attr('markerHeight', 7).attr('markerUnits', 'userSpaceOnUse').attr('orient', 'auto').append('path').attr('d', 'M0,-4L9,0L0,4Z').attr('fill', c); mk.set(c, id); } return `url(#${mk.get(c)})`; };
+  const ecol = l => sp.ecol ? sp.ecol(l) : l.ego ? '#5E636A' : '#9AA0A6';
+  const ls = gl.selectAll('path').data(links).join('path').attr('fill', 'none')
+    .attr('stroke', ecol).attr('stroke-opacity', d => d.ego ? (sp.ecol ? .6 : .45) : .3)
+    .attr('marker-mid', d => d.dir ? marker(ecol(d)) : null)
     .attr('stroke-width', d => d.ego ? 1 + 4 * d.n / maxN : 1).style('cursor', d => d.ego ? 'pointer' : 'default')
     .on('click', (e, d) => d.ego && sp.onEdge(typeof d.target === 'object' ? d.target.id : d.target));
   const ns = gn.selectAll('circle').data(nodes).join('circle')
@@ -265,7 +271,7 @@ function render(sp) {
     .force('radial', d3.forceRadial(d => d.focal ? 0 : (0.28 + 0.72 * d.rank / Math.max(1, nodes.length - 2)) * R, cx, cy).strength(.9))
     .on('tick', () => {
       for (const d of nodes) { d.x = Math.max(cx - (cx - 20) / kx, Math.min(cx + (cx - 20) / kx, d.x)); d.y = Math.max(cy - (cy - 24) / ky, Math.min(cy + (cy - 12) / ky, d.y)); }
-      ls.attr('x1', d => X(d.source)).attr('y1', d => Y(d.source)).attr('x2', d => X(d.target)).attr('y2', d => Y(d.target));
+      ls.attr('d', d => { let a = d.source, b = d.target; if (d.dir < 0) [a, b] = [b, a]; const x1 = X(a), y1 = Y(a), x2 = X(b), y2 = Y(b); return `M${x1},${y1}L${(x1 + x2) / 2},${(y1 + y2) / 2}L${x2},${y2}`; });
       ns.attr('cx', X).attr('cy', Y); ts.attr('x', X).attr('y', Y);
       if (++tickN % 8 === 0) cull();
     }).on('end', cull);
@@ -276,7 +282,7 @@ function render(sp) {
   function hl(id, set) {
     const S2 = set || (id == null ? null : nb.get(id)); if (id != null && !S2) return;
     ns.attr('opacity', d => !S2 || S2.has(d.id) ? 1 : .12).attr('stroke', d => d.id === id ? '#D23A2A' : d.focal ? '#23262A' : '#fff').attr('stroke-width', d => d.id === id ? 3 : d.focal ? 2.5 : 1.5);
-    ls.attr('stroke-opacity', l => { if (!S2) return l.ego ? .45 : .3; const a = l.source.id ?? l.source, b = l.target.id ?? l.target; return set ? (S2.has(a) && S2.has(b) ? .7 : .04) : (a === id || b === id) ? .9 : .04; });
+    ls.attr('stroke-opacity', l => { if (!S2) return l.ego ? (sp.ecol ? .6 : .45) : .3; const a = l.source.id ?? l.source, b = l.target.id ?? l.target; return set ? (S2.has(a) && S2.has(b) ? .7 : .04) : (a === id || b === id) ? .9 : .04; });
     ts.attr('opacity', d => !S2 || S2.has(d.id) ? 1 : .15);
   }
   render.hl = hl;
@@ -367,16 +373,107 @@ function sego(s) {
   }
   return { alters, links, cnt, staff, ya, yb };
 }
+// ---------- company relations: who outsources to whom, who funds whom, where staff moved, shared staff ----------
+const CT = { g: '制作协力', k: '作画外包', d: '动画·上色', b: '背景美术', p: '摄影', c: '3DCG', up: '发包方', f: '出资方', fo: '它出资的制作公司', fin: '流入自', fout: '流出到' };
+const CCOL = { g: '#D23A2A', k: '#E08A1E', d: '#8B5A2B', b: '#3E8E4F', p: '#1C8C8C', c: '#7D4CB0', up: '#2B5EC2', f: '#2B5EC2', fo: '#D23A2A', fin: '#2B5EC2', fout: '#D23A2A' };
+let CR = null, lens = 'sub';
+function compIndex() {
+  if (CR) return CR;
+  const mk = () => S.map(() => new Map());
+  const hire = mk(), hiredBy = mk(), fundIn = mk(), fundOut = mk();
+  const add = (m, k, j, t) => { let o = m.get(k); if (!o) m.set(k, o = []); o.push([j, t]); };
+  for (const jk in COMP.w) {
+    const j = +jk, fl = COMP.w[jk], st = W[j][5];
+    for (let k = 0; k < fl.length; k += 2) { const c = fl[k], t = fl[k + 1];
+      for (const s0 of st) { if (t === 'f') { add(fundIn[s0], c, j, t); add(fundOut[c], s0, j, t); } else { add(hire[s0], c, j, t); add(hiredBy[c], s0, j, t); } } }
+  }
+  return CR = { hire, hiredBy, fundIn, fundOut };
+}
+const compSize = i => (sw[i]?.length || 0) + (CR ? CR.hiredBy[i].size + CR.fundOut[i].size : 0);
+// summarise a relation map within the year range: id -> {n works, types, works}
+function relSum(m, ya, yb) {
+  const out = new Map();
+  for (const [c, l] of m) {
+    const ws = new Set(), t = {};
+    for (const [j, ty] of l) if (inRange(j, ya, yb)) { ws.add(j); t[ty] = (t[ty] || 0) + 1; }
+    if (ws.size) out.set(c, { n: ws.size, t, w: [...ws] });
+  }
+  return out;
+}
+const domType = t => Object.entries(t).sort((a, b) => b[1] - a[1])[0][0];
+const staffCountCache = {};
+function staffCounts(ya, yb) {
+  const key = ya + '-' + yb; if (staffCountCache[key]) return staffCountCache[key];
+  const sets = new Map();
+  W.forEach((w, j) => { if (!inRange(j, ya, yb)) return; for (const t of w[5]) { let x = sets.get(t); if (!x) sets.set(t, x = new Set()); const fl = w[6]; for (let k = 0; k < fl.length; k += 2) x.add(fl[k]); } });
+  const out = new Map(); for (const [t, x] of sets) out.set(t, x.size); return staffCountCache[key] = out;
+}
+function flowsOf(s) {
+  const A = primary(2014, 2018), B = primary(2021, 2025);
+  const out = new Map(), inn = new Map(); let stay = 0;
+  for (const [p, a] of A) { const b = B.get(p); if (b === undefined) continue; if (a === s && b === s) stay++; else if (a === s) out.set(b, [...(out.get(b) || []), p]); else if (b === s) inn.set(a, [...(inn.get(a) || []), p]); }
+  return { out, inn, stay };
+}
+function compEgo(s) {
+  const [ya, yb] = $('range').value.split('-').map(Number), N = +$('topn').value;
+  const R0 = compIndex(), al = new Map();
+  const put = (m, kind) => { for (const [c, o] of m) { if (c === s) continue; const x = al.get(c); if (x) { x.n += o.n; x.kinds.push(kind); x.w = [...new Set([...x.w, ...o.w])]; Object.assign(x.t, o.t); } else al.set(c, { ...o, kind, kinds: [kind] }); } };
+  if (lens === 'sub') { put(relSum(R0.hire[s], ya, yb), 'out'); put(relSum(R0.hiredBy[s], ya, yb), 'in'); }
+  else if (lens === 'fund') { put(relSum(R0.fundIn[s], ya, yb), 'in'); put(relSum(R0.fundOut[s], ya, yb), 'out'); }
+  else if (lens === 'flow') { const F = flowsOf(s); for (const [c, l] of F.out) al.set(c, { n: l.length, p: l, kind: 'out', kinds: ['out'] }); for (const [c, l] of F.inn) { const x = al.get(c); if (x) { x.n += l.length; x.pin = l; x.kinds.push('in'); } else al.set(c, { n: l.length, pin: l, kind: 'in', kinds: ['in'] }); } }
+  const col = (c, o) => lens === 'sub' ? (o.kinds.includes('out') ? CCOL[domType(Object.fromEntries(Object.entries(o.t).filter(([k]) => k !== 'f')))] : CCOL.up)
+    : lens === 'fund' ? (o.kind === 'in' ? CCOL.f : CCOL.fo) : (o.kind === 'in' ? CCOL.fin : CCOL.fout);
+  const alters = [...al.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, N);
+  const links = alters.map(([c, o]) => ({ source: s, target: c, n: o.n, ego: true, dir: o.kinds.length > 1 ? 0 : o.kind === 'out' ? 1 : -1, col: col(c, o) }));
+  return { alters, links, al, col, ya, yb };
+}
 function drawStudio() {
-  const s = focus, E = sego(s);
-  const tOf = t => studioTeam(t, E.ya, E.yb);
-  const T = teamScale(tOf, E.alters.map(a => a[0]), s);
-  
-  $('teams').innerHTML = E.alters.length ? T.legend : `<span class="mute small">${T("这个时间范围内没有记录。")}</span>`;
-  render({ focal: s, alters: E.alters, links: E.links, color: t => T.col(tOf(t)), label: sname, aria: sfull,
-    onNode: setStudio, onEdge: showSharedStaff,
-    tip: d => `<b>${esc(sfull(d.id))}</b><br>${d.focal ? `${E.staff.size} ${T("位制作人员（当前范围）")}` : `${T("共用制作人员")} ${d.n} ${T("人")}`}<br><span class="mute">${esc(teamName(tOf(d.id)))}</span>` });
+  const s = focus;
+  if (lens === 'share') {
+    const E = sego(s), sc = staffCounts(E.ya, E.yb), me = Math.max(1, E.staff.size);
+    // rank by size-adjusted overlap (cosine), not raw counts, so big studios don't win by size alone
+    const all = [...E.cnt.entries()].filter(([, o]) => o.n >= 3).map(([t, o]) => [t, { ...o, cos: o.n / Math.sqrt(me * Math.max(1, sc.get(t) || 1)) }]).sort((a, b) => b[1].cos - a[1].cos).slice(0, +$('topn').value);
+    E.alters = all; E.links = all.map(([t, o]) => ({ source: s, target: t, n: o.n, ego: true }));
+    const tOf = t => studioTeam(t, E.ya, E.yb), TS = teamScale(tOf, all.map(a => a[0]), s);
+    $('teams').innerHTML = all.length ? TS.legend : `<span class="mute small">${T("这个时间范围内没有记录。")}</span>`;
+    render({ focal: s, alters: all, links: E.links, color: t => TS.col(tOf(t)), label: sname, aria: sfull, onNode: setStudio, onEdge: showSharedStaff,
+      tip: d => `<b>${esc(sfull(d.id))}</b><br>${d.focal ? `${E.staff.size} ${T("位制作人员（当前范围）")}` : `${T("共用制作人员")} ${d.n} ${T("人")} · ${T("重合度")} ${(E.cnt.get(d.id) && all.find(a => a[0] === d.id)?.[1].cos * 100 || 0).toFixed(1)}%`}` });
+    draw.E = E; return;
+  }
+  const E = compEgo(s); E.staff = studioStaff(s, E.ya, E.yb, 0); E.cnt = new Map();
+  const kinds = lens === 'sub' ? ['g', 'k', 'd', 'b', 'p', 'c', 'up'] : lens === 'fund' ? ['f', 'fo'] : ['fout', 'fin'];
+  const used = new Set(E.alters.map(([c, o]) => E.col(c, o)));
+  $('teams').innerHTML = E.alters.length ? kinds.filter(k => used.has(CCOL[k])).filter((k, i, a) => a.findIndex(x => CCOL[x] === CCOL[k]) === i).map(k => `<span class="chip" role="button" tabindex="0" data-col="${CCOL[k]}"><span class="dot" style="background:${CCOL[k]}"></span>${esc(T(CT[k]))}${lens === 'sub' && k === 'up' ? ' ' + T('（委托此公司）') : ''}</span>`).join('')
+    : `<span class="mute small">${T(lens === 'flow' ? "没有可统计的人员流动。" : "这个时间范围内没有记录。")}</span>`;
+  const colOf = new Map(E.alters.map(([c, o]) => [c, E.col(c, o)]));
+  render({ focal: s, alters: E.alters, links: E.links, color: c => c === s ? '#23262A' : colOf.get(c), ecol: l => l.ego ? l.col : '#9AA0A6', label: sname, aria: sfull,
+    onNode: setStudio, onEdge: showRel,
+    tip: d => { if (d.focal) return `<b>${esc(sfull(d.id))}</b>`; const o = E.al.get(d.id);
+      const what = lens === 'flow' ? `${o.p ? `${T("流出到")} ${o.p.length} ${T("人")}` : ''}${o.p && o.pin ? '; ' : ''}${o.pin ? `${T("流入自")} ${o.pin.length} ${T("人")}` : ''}`
+        : `${o.kinds.includes('out') ? (lens === 'sub' ? T("此公司外包给它") : T("此公司出资")) : ''}${o.kinds.length > 1 ? '; ' : ''}${o.kinds.includes('in') ? (lens === 'sub' ? T("它委托此公司") : T("它出资")) : ''} · ${o.n} ${T("部")}<br>${Object.entries(o.t).map(([k, v]) => `${esc(T(CT[k] || k))} ${v}`).join(' · ')}`;
+      return `<b>${esc(sfull(d.id))}</b><br>${what}`; } });
   draw.E = E;
+}
+// list behind one company-to-company edge
+
+function showRel(c) {
+  const box = $('shared'); if (!box) return;
+  if (c == null) { box.innerHTML = ''; return; }
+  const o = draw.E.al.get(c); if (!o) return;
+  let body;
+  if (lens === 'flow') {
+    const li = (l, lab) => l && l.length ? `<p class="small" style="margin:8px 0 2px"><b>${lab}</b></p><ul class="wlist">${l.map(p => `<li>${plink(p)} <span class="mute small">${esc(roles(P[p][7]).slice(0, 2).join('/'))}</span></li>`).join('')}</ul>` : '';
+    body = li(o.p, `${T("流出到")} ${esc(sname(c))}`) + li(o.pin, `${T("流入自")} ${esc(sname(c))}`);
+  } else {
+    const R0 = compIndex(), [ya, yb] = [draw.E.ya, draw.E.yb], s = focus;
+    const pairs = lens === 'sub' ? [...(R0.hire[s].get(c) || []).map(x => [...x, 1]), ...(R0.hiredBy[s].get(c) || []).map(x => [...x, -1])]
+      : [...(R0.fundIn[s].get(c) || []).map(x => [...x, -1]), ...(R0.fundOut[s].get(c) || []).map(x => [...x, 1])];
+    const by = new Map(); for (const [j, t, d] of pairs) if (inRange(j, ya, yb)) { const x = by.get(j) || { t: new Set(), d }; x.t.add(t); by.set(j, x); }
+    const rows = [...by.entries()].sort((a, b) => W[a[0]][3] < W[b[0]][3] ? 1 : -1);
+    body = `<ul class="wlist">${rows.slice(0, 60).map(([j, x]) => `<li>${wlink(j)} <span class="mute small">${wd(j, 4)} · ${[...x.t].map(t => esc(T(CT[t] || t))).join('/')}${lens === 'sub' ? ' · ' + T(x.d > 0 ? "此公司外包给它" : "它委托此公司") : ''}</span></li>`).join('')}</ul>`;
+  }
+  box.innerHTML = `<div class="sec card" style="padding:12px"><h3>${esc(sname(focus))} — ${slink(c)}</h3>${body}</div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 function primary(ya, yb) {
   const key = ya + '-' + yb; if (primCache[key]) return primCache[key];
@@ -396,6 +493,10 @@ function track(kind, id, title) {
 }
 function setStudio(s, push = true) {
   mode = 's'; focus = s; $('sameep').disabled = true; nav('s', s);
+  { const R0 = compIndex(), hasSub = R0.hire[s].size + R0.hiredBy[s].size, hasFund = R0.fundIn[s].size + R0.fundOut[s].size;
+    if (lens === 'sub' && !hasSub && hasFund) lens = 'fund'; else if (lens === 'fund' && !hasFund && hasSub) lens = 'sub';
+    if (!sw[s].length && (lens === 'flow' || lens === 'share')) lens = hasSub ? 'sub' : 'fund';
+    $('lens').value = lens; }
   if (push) { history.replaceState(null, '', '#s-' + S[s][0]); track('s', S[s][0], T("公司：") + sname(s)); }
   draw(); renderStudio(s);
   if (push) reveal();
@@ -407,9 +508,17 @@ function renderStudio(s) {
   const ys = []; for (let y = Math.max(2000, y0); y <= Math.min(2027, y1); y++) ys.push(y);
   const ymax = Math.max(1, ...byYear.values());
   const kfs = works.some(j => kf(j));
-  let h = `<div><h2>${esc(sname(s))}</h2><div class="mute">${sname(s) !== S[s][1] ? esc(S[s][1]) + ' · ' : ''}${T("动画制作公司 ·")} <a href="https://bgm.tv/person/${S[s][0]}" target="_blank" rel="noopener">${T("Bangumi 页面")}</a></div></div>
-  <div class="facts"><div><b>${works.length}</b><span>${T("部作品（动画制作）")}</span></div><div><b>${y0}–${Math.min(y1, 2027)}</b><span>${T("作品年份")}</span></div><div><b>${fmt(E.staff.size)}</b><span>${T("参与人员（")}${E.ya}–${E.yb}${T("）")}</span></div></div>
+  const R0 = compIndex(), [ra, rb] = [E.ya, E.yb], isStudio = works.length > 0;
+  const hire = relSum(R0.hire[s], ra, rb), hiredBy = relSum(R0.hiredBy[s], ra, rb), fIn = relSum(R0.fundIn[s], ra, rb), fOut = relSum(R0.fundOut[s], ra, rb);
+  const relRows = (m, max, tags = true) => [...m.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, max).map(([c, o]) => `<div class="row"><div>${slink(c)} ${!tags ? '' : Object.keys(o.t).map(t => `<span class="tag" style="border-color:${CCOL[t]};color:${CCOL[t]}">${esc(T(CT[t] || t))}</span>`).join('')}</div><span>${o.n} ${T("部")}</span></div>`).join('');
+  const kindLab = isStudio ? T("动画制作公司 ·") : (fOut.size > hiredBy.size ? T("出资公司 ·") : T("协力公司 ·"));
+  const partnerWorks = new Set([...[...hiredBy.values()].flatMap(o => o.w), ...[...fOut.values()].flatMap(o => o.w)]);
+  let h = `<div><h2>${esc(sname(s))}</h2><div class="mute">${sname(s) !== S[s][1] ? esc(S[s][1]) + ' · ' : ''}${kindLab} <a href="https://bgm.tv/person/${S[s][0]}" target="_blank" rel="noopener">${T("Bangumi 页面")}</a></div></div>
+`;
+  if (isStudio) h += `<div class="facts"><div><b>${works.length}</b><span>${T("部作品（动画制作）")}</span></div><div><b>${y0}–${Math.min(y1, 2027)}</b><span>${T("作品年份")}</span></div><div><b>${fmt(E.staff.size)}</b><span>${T("参与人员（")}${E.ya}–${E.yb}${T("）")}</span></div></div>
   <div class="sec"><h3>${T("每年作品数")}</h3><div style="display:flex;align-items:flex-end;gap:2px;height:64px">${ys.map(y => `<div title="${y}${T("：")}${byYear.get(y) || 0} ${T("部")}" style="flex:1;min-width:3px;height:${(byYear.get(y) || 0) / ymax * 100}%;background:var(--sky);border-radius:2px 2px 0 0;opacity:${byYear.get(y) ? 1 : .15}"></div>`).join('')}</div><div class="mute small" style="display:flex;justify-content:space-between"><span>${ys[0]}</span><span>${ys[ys.length - 1]}</span></div></div>`;
+  else h += `<div class="facts"><div><b>${partnerWorks.size}</b><span>${T("部参与作品")}（${ra}–${rb}）</span></div><div><b>${hiredBy.size}</b><span>${T("家委托它的制作公司")}</span></div><div><b>${fOut.size}</b><span>${T("家受它出资的制作公司")}</span></div></div>`;
+  if (isStudio) {
   // core people by role, within range
   const R = [[T("导演"), ['dir']], [T("人物设定 / 总作监"), ['cd', 'cad']], [T("作画监督"), ['ad']], [T("分镜 / 演出"), ['sb', 'ep']], [T("原画"), ['ka']]];
   const all = studioStaff(s, E.ya, E.yb, 0);
@@ -432,10 +541,16 @@ function renderStudio(s) {
   if (stay + nout + ninn) h += `<div class="sec"><h3>${T("人员流动（2014–2018 → 2021–2025 的主要公司）")}</h3>
     <p class="small" style="margin:4px 0">${T("前一时期以它为主、后一时期仍活跃的")} ${stay + nout} ${T("人中，")}${stay} ${T("人留下")}${stay + nout ? `${T("（")}${pct(stay / (stay + nout))}${T("）")}` : ''}${T("，")}${nout} ${T("人转为以别家为主；另有")} ${ninn} ${T("人从别家转来。")}</p>
     ${nout ? `<p class="small" style="margin:10px 0 2px"><b>${T("流出到")}</b></p>${fl(out)}` : ''}${ninn ? `<p class="small" style="margin:10px 0 2px"><b>${T("从哪里流入")}</b></p>${fl(inn)}` : ''}</div>`;
-  // partners
-  if (E.alters.length) h += `<div class="sec"><h3>${T("共用人员最多的公司（")}${E.ya}–${E.yb}${T("）")}</h3>${E.alters.slice(0, 8).map(([t, o]) => `<div class="row"><div>${slink(t)}</div><button class="lnk small" data-sharedstaff="${t}">${o.n} ${T("人")}</button></div>`).join('')}</div>`;
+  }
+  // company relations
+  if (hire.size) h += `<div class="sec"><h3>${T("外包给谁")}（${ra}–${rb}）</h3>${relRows(hire, 8)}</div>`;
+  if (hiredBy.size) h += `<div class="sec"><h3>${T(isStudio ? "替谁做（接受外包）" : "委托它的制作公司")}（${ra}–${rb}）</h3>${relRows(hiredBy, 8)}</div>`;
+  if (fIn.size) h += `<div class="sec"><h3>${T("出资方（製作委员会）")}（${ra}–${rb}）</h3>${relRows(fIn, 8, false)}</div>`;
+  if (fOut.size) h += `<div class="sec"><h3>${T("它出资的作品的制作公司")}（${ra}–${rb}）</h3>${relRows(fOut, 8, false)}</div>`;
+  if (false) h += `<div class="sec"><h3>${T("共用人员最多的公司（")}${E.ya}–${E.yb}${T("）")}</h3>${E.alters.slice(0, 8).map(([t, o]) => `<div class="row"><div>${slink(t)}</div><button class="lnk small" data-sharedstaff="${t}">${o.n} ${T("人")}</button></div>`).join('')}</div>`;
   h += `<div id="shared"></div>`;
-  const up = works.filter(j => W[j][3] > TODAY).reverse(), recent = works.filter(j => W[j][3] <= TODAY).slice(0, 10);
+  const pool = isStudio ? works : [...partnerWorks].sort((a, b) => W[a][3] < W[b][3] ? 1 : -1);
+  const up = pool.filter(j => W[j][3] > TODAY).reverse(), recent = pool.filter(j => W[j][3] <= TODAY).slice(0, 10);
   const li = j => `<li>${wlink(j)} <span class="mute">${wd(j, 7)} · ${esc(PLAT[W[j][4]] || '')}</span>${kf(j) ? ' ' + kbadge : ''}</li>`;
   if (up.length) h += `<div class="sec"><h3>${T("已公布的未来作品")}</h3><ul class="wlist">${up.map(li).join('')}</ul></div>`;
   h += `<div class="sec"><h3>${T("最近作品")}</h3><ul class="wlist">${recent.map(li).join('')}</ul></div>`;
@@ -711,10 +826,11 @@ function renderUpcoming() {
 
 // ---------- load ----------
 (async () => {
-  let got = 0; const total = 12.4e6;
+  let got = 0; const total = 12.9e6;
   const tick = n => { got += n; $('load').textContent = `${T("正在载入数据…")} ${(got / 1e6).toFixed(1)} ${T("/ 约")} ${(total / 1e6).toFixed(0)} MB`; };
   try {
-    [INS, S, P, W, PRED, W2] = await Promise.all(['insights.json', 'studios.json', 'people.json', 'works.json', 'pred.json', 'works2.json'].map(u => getJSON(u, tick)));
+    [INS, S, P, W, PRED, W2, COMP] = await Promise.all(['insights.json', 'studios.json', 'people.json', 'works.json', 'pred.json', 'works2.json', 'comp.json'].map(u => getJSON(u, tick)));
+    for (const r of COMP.extra) S.push(r);
     $('load').textContent = `${T("数据截至")} ${INS.meta.dump.replace('dump-', '')}${T("（Bangumi 官方导出）")}`;
     for (const r of W2.tbd || []) { r[3] = TBD; W.push(r); }
     if (LANG === 'en') try { NEN = await getJSON('names_en.json', () => {}); } catch (e) {}

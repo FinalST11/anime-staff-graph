@@ -109,9 +109,10 @@ h1,h2,h3{line-height:1.1;margin:0;font-weight:700}
     <div id="crumbs"></div>
     <div id="ctl">
       <label>时间 <select id="range"><option value="2000-2027">全部 2000–2027</option><option value="2017-2027" selected>近十年 2017–2027</option><option value="2022-2027">近五年 2022–2027</option></select></label>
-      <label>对方职位 <select id="rolef"><option value="0">全部</option></select></label>
+      <label id="lensBox">连线 <select id="lens"><option value="sub">外包与协力</option><option value="fund">出资方</option><option value="flow">人员流动</option><option value="share">共用人员</option></select></label>
+      <label id="roleBox">对方职位 <select id="rolef"><option value="0">全部</option></select></label>
       <label>人数 <select id="topn"><option>20</option><option selected>35</option><option>60</option></select></label>
-      <label title="只在有逐集数据的作品上生效"><input type="checkbox" id="sameep" style="width:18px;height:18px;accent-color:var(--pink)"> 只算同一集</label>
+      <label id="epBox" title="只在有逐集数据的作品上生效"><input type="checkbox" id="sameep" style="width:18px;height:18px;accent-color:var(--pink)"> 只算同一集</label>
     </div>
     <div id="stage"><svg id="svg" role="img" aria-label="合作关系图"></svg><div id="zoombar"><button data-zoom="in" aria-label="放大" title="放大">+</button><button data-zoom="out" aria-label="缩小" title="缩小">−</button><button data-zoom="fit" aria-label="复位" title="复位（Ctrl/⌘ + 滚轮缩放）">⤢</button><button data-zoom="full" aria-label="全屏" title="全屏 (F)">⛶</button></div></div>
     <p class="note" id="gnote" style="padding:0 10px"></p>
@@ -228,6 +229,7 @@ h1,h2,h3{font-family:var(--hand);font-weight:400;letter-spacing:.01em}
 #ctl label{padding:4px 12px;border-right:1px solid var(--line);min-height:44px;font-size:12px}
 #ctl select{border:0;background:transparent;font-size:15px;color:var(--ink);min-height:36px;padding:0 4px;border-radius:0;cursor:pointer}
 #ctl select:hover{background:#F1F3EE}
+#gbox:not([data-view="s"]) #lensBox{display:none}#gbox[data-view="s"] #epBox{display:none}
 #ctl label{white-space:nowrap}#ctl select{max-width:100%}
 @media(max-width:600px){#ctl label{flex:1 1 50%;border-bottom:1px solid var(--line)}#ctl label:nth-child(2n){border-right:0}#ctl{border-bottom:0}#modes button{flex:1;padding:0 8px}}
 #zoombar button{background:#fff;border-color:var(--rule);border-radius:2px;color:var(--ink)}
@@ -263,8 +265,8 @@ h1,h2,h3{font-family:var(--hand);font-weight:400;letter-spacing:.01em}
 #about{border-top:1px solid var(--rule);margin-top:40px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
-<script src="i18n.js?v=2"></script>
-<script src="app.js?v=9"></script>
+<script src="i18n.js?v=4"></script>
+<script src="app.js?v=11"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <script data-goatcounter="https://animestaff.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
