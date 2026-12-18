@@ -45,6 +45,7 @@ h1,h2,h3{line-height:1.1;margin:0;font-weight:700}
   <h1><a href="#" id="home">动画制作人员关系图</a></h1>
   <div id="search"><input id="q" type="search" placeholder="搜索人物、公司或作品，如 中山龙、ufotable、葬送的芙莉莲" autocomplete="off" aria-label="搜索人物、公司或作品"><div id="sug" role="listbox"></div></div>
   <nav id="nav" aria-label="页面导航"><a href="#main">图谱</a><a href="#sec-up">即将上映</a><a href="#sec-flow">行业结构</a><a href="#sec-studio">公司</a><a href="#sec-team">班底</a><a href="#sec-ev">准确度</a></nav>
+  <div id="langs" role="group" aria-label="Language"><button data-lang="zh" lang="zh-CN">中</button><button data-lang="ja" lang="ja">日</button><button data-lang="en" lang="en">EN</button></div>
 </div></header>
 <div class="wrap" id="sub"><span id="lede"></span><span id="load">正在载入数据…</span></div>
 
@@ -195,6 +196,12 @@ h1,h2,h3{font-family:var(--hand);font-weight:400;letter-spacing:.01em}
 #bar h1{font-size:22px;font-weight:400}
 #nav a:hover{background:#E8EAE5}
 #sub b{color:var(--ink);font-weight:500}
+#langs{display:flex;border:1px solid var(--rule);border-radius:2px;overflow:hidden}
+#langs button{background:#fff;border:0;border-right:1px solid var(--line);min-width:40px;min-height:36px;padding:0 10px;cursor:pointer;color:var(--mute);font-size:14px}
+#langs button:last-child{border-right:0}
+#langs button.on{color:var(--pink);box-shadow:inset 0 -2px 0 var(--pink)}
+:lang(ja) body,body:lang(ja){--sans:"IBM Plex Sans","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Meiryo","Noto Sans JP",sans-serif}
+:lang(en) #modes button{font-size:16px}
 #q{background:#fff;border-color:var(--rule);border-radius:2px}
 #q::placeholder{color:#9A9FA4}
 #sug{background:#fff;border-color:var(--rule);border-radius:2px;box-shadow:0 6px 18px rgba(35,38,42,.08)}
@@ -256,7 +263,8 @@ h1,h2,h3{font-family:var(--hand);font-weight:400;letter-spacing:.01em}
 #about{border-top:1px solid var(--rule);margin-top:40px}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
-<script src="app.js?v=8"></script>
+<script src="i18n.js?v=2"></script>
+<script src="app.js?v=9"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <script data-goatcounter="https://animestaff.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
