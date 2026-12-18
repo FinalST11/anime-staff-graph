@@ -68,7 +68,7 @@ function init() {
   const rf = $('rolef');
   rf.innerHTML += G.map((g, b) => `<option value="${1 << b}">${esc(g[1])}</option>`).join('');
   const m = INS.meta;
-  $('lede').textContent = `把 Bangumi 上 2000–2027 年 ${fmt(m.nworks)} 部动画（TV、WEB、OVA、剧场版）的制作人员表连成一张网：${fmt(m.nstaff)} 名制作人员、${fmt(m.ncredits)} 条署名。看谁和谁经常同署名，属于哪个班底，在哪些公司之间流动，以及接下来可能和谁再次合作。搜索框也能搜公司，进入公司视角，看它和哪些公司共用人员、人员从哪来到哪去。ufotable 的作品另外用 KeyFrame Staff List 的逐集数据做了补充。`;
+  $('lede').textContent = `Bangumi 2000–2027 · ${fmt(m.nworks)} 部动画 · ${fmt(m.nstaff)} 名制作人员 · ${fmt(m.ncredits)} 条署名`;
   renderStructure(); renderUpcoming(); renderStudios(); renderTeams(); renderEvals(); renderAbout(); renderWatch();
   if (!route()) setFocus(byBgm.get(12606) ?? 0, false);
 }
@@ -99,6 +99,8 @@ document.addEventListener('click', e => {
   if (wk) { e.preventDefault(); setWork(+wk.dataset.wk); $('sug').style.display = 'none'; $('q').value = ''; return; }
   const sw2 = e.target.closest('[data-sharedwork]');
   if (sw2) { showSharedWork(+sw2.dataset.sharedwork); return; }
+  const mo = e.target.closest('[data-more]');
+  if (mo) { const t = $(mo.dataset.more); const on = t.classList.toggle('all'); mo.textContent = on ? '收起' : '显示全部'; return; }
   const md = e.target.closest('[data-mode]');
   if (md) { switchMode(md.dataset.mode); return; }
   const cb = e.target.closest('[data-crumb]');
@@ -367,7 +369,7 @@ function renderStudio(s) {
   // teams
   const tc = new Map(); for (const [p, o] of all) if (o.n >= 2 && P[p][3] >= 0) tc.set(P[p][3], (tc.get(P[p][3]) || 0) + 1);
   const tt = [...tc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5); const tsum = [...tc.values()].reduce((a, b) => a + b, 0);
-  if (tt.length) h += `<div class="sec"><h3>人员来自哪些班底</h3>${bars(tt.map(([t, n]) => [esc(teamName(t)), n, `${n} 人`]), tt[0][1])}<p class="note">在此公司有 2 部以上作品的 ${tsum} 人中。</p></div>`;
+  if (tt.length) h += `<div class="sec"><h3>人员来自哪些班底</h3>${bars(tt.map(([t, n]) => [esc(teamName(t)), n, `${n} 人`]), tt[0][1])}</div>`;
   // flows
   const A = primary(2014, 2018), B = primary(2021, 2025);
   const out = new Map(), inn = new Map(); let stay = 0;
@@ -376,15 +378,14 @@ function renderStudio(s) {
   const fl = m => [...m.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 5).map(([t, l]) => `<div class="row"><div>${slink(t)}<div class="note" style="margin:0">${l.slice(0, 3).map(p => plink(p)).join('、')}${l.length > 3 ? ' 等' : ''}</div></div><span>${l.length} 人</span></div>`).join('');
   if (stay + nout + ninn) h += `<div class="sec"><h3>人员流动（2014–2018 → 2021–2025 的主要公司）</h3>
     <p class="small" style="margin:4px 0">前一时期以它为主、后一时期仍活跃的 ${stay + nout} 人中，${stay} 人留下${stay + nout ? `（${pct(stay / (stay + nout))}）` : ''}，${nout} 人转为以别家为主；另有 ${ninn} 人从别家转来。</p>
-    ${nout ? `<p class="small" style="margin:10px 0 2px"><b>流出到</b></p>${fl(out)}` : ''}${ninn ? `<p class="small" style="margin:10px 0 2px"><b>从哪里流入</b></p>${fl(inn)}` : ''}
-    <p class="note">主要公司：该时期至少 3 部、且过半作品出自同一公司。改名、分社也会显示为流动。</p></div>`;
+    ${nout ? `<p class="small" style="margin:10px 0 2px"><b>流出到</b></p>${fl(out)}` : ''}${ninn ? `<p class="small" style="margin:10px 0 2px"><b>从哪里流入</b></p>${fl(inn)}` : ''}</div>`;
   // partners
   if (E.alters.length) h += `<div class="sec"><h3>共用人员最多的公司（${E.ya}–${E.yb}）</h3>${E.alters.slice(0, 8).map(([t, o]) => `<div class="row"><div>${slink(t)}</div><button class="lnk small" data-sharedstaff="${t}">${o.n} 人</button></div>`).join('')}<p class="note">点人数可看是哪些人；也可以点图里的连线。</p></div>`;
   h += `<div id="shared"></div>`;
   const up = works.filter(j => W[j][3] > TODAY).reverse(), recent = works.filter(j => W[j][3] <= TODAY).slice(0, 10);
   const li = j => `<li>${wlink(j)} <span class="mute">${W[j][3].slice(0, 7)} · ${esc(PLAT[W[j][4]] || '')}</span>${kf(j) ? ' ' + kbadge : ''}</li>`;
   if (up.length) h += `<div class="sec"><h3>已公布的未来作品</h3><ul class="wlist">${up.map(li).join('')}</ul></div>`;
-  h += `<div class="sec"><h3>最近作品</h3><ul class="wlist">${recent.map(li).join('')}</ul>${kfs ? '<p class="note">带 KFSL 标记的作品合并了 KeyFrame Staff List 的逐集数据。</p>' : ''}</div>`;
+  h += `<div class="sec"><h3>最近作品</h3><ul class="wlist">${recent.map(li).join('')}</ul></div>`;
   $('side').innerHTML = h;
 }
 function showSharedStaff(t) {
@@ -432,7 +433,7 @@ function renderSide(i) {
   <div class="facts"><div><b>${p[4]}</b><span>部作品</span></div><div><b>${p[5]}–${Math.min(p[6], 2027)}</b><span>署名年份</span></div><div><b>${E ? E.cnt.size : 0}</b><span>合作者（当前时间范围）</span></div></div>
   <div>${rtop.slice(0, 6).map(([b, n]) => `<span class="tag">${esc(G[b][1])} ${n}</span>`).join('')}</div>
   <p class="small" style="margin:10px 0 0">所属班底：<b>${esc(teamName(p[3]))}</b>${p[3] < 0 ? '（近十年作品不足 3 部，未参与分群）' : ''}</p>
-  <div class="sec"><h3>职业轨迹</h3><div class="tbl">${careerHeat(i)}</div><p class="note">每格是一年里以该职位署名的作品数，颜色越亮越多。</p></div>`;
+  <div class="sec"><h3>职业轨迹</h3><div class="tbl">${careerHeat(i)}</div></div>`;
   if (upcoming.length) h += `<div class="sec"><h3>已公布的未来作品</h3><ul class="wlist">${wl(upcoming)}</ul></div>`;
   h += `<div class="sec"><h3>最近作品</h3><ul class="wlist">${wl(recent)}</ul></div>`;
   if (stop.length) h += `<div class="sec"><h3>常合作的制作公司</h3>${stop.map(([s, n]) => `<div class="row"><div>${slink(s)}<div class="barbox"><div class="bar" style="width:${n / stop[0][1] * 100}%"></div></div></div><span>${n} 部</span></div>`).join('')}</div>`;
@@ -447,13 +448,13 @@ function predHTML(i, pr) {
   let h = `<div class="sec"><h3>预测（未来两年）</h3>`;
   if (!pr || (!pr.c.length && !pr.s.length && !pr.g.length)) return h + `<p class="note">近几年作品太少，没有可靠的预测。</p></div>`;
   if (pr.c.length) h += `<p class="small" style="margin:4px 0">最可能再次共同署名的人</p>` + pr.c.map(([q, pb, n, last, r3]) => `<div class="row"><div>${plink(q)}<div class="barbox"><div class="bar" style="width:${pb * 100}%;background:var(--pink)"></div></div><span class="note">已共同 ${n} 部，最近 ${last} 年，近三年 ${r3} 部</span></div><b>${pct(pb)}</b></div>`).join('') +
-    `<p class="note">回测中模型给出的概率和实际比例基本一致（AUC ${ev.auc.toFixed(2)}）。但它排出的人选和"最近、最常合作的人"差不多，主要价值是给出可信的概率。</p>`;
+    '';
   if (pr.s.length) h += `<p class="small" style="margin:12px 0 4px">下一部作品最可能来自的公司</p>` + pr.s.map(([s, v]) => `<div class="row"><div>${slink(s)}<div class="barbox"><div class="bar" style="width:${v * 100}%"></div></div></div><span>${pct(v)}</span></div>`).join('') +
-    `<p class="note">按近五年作品加权（越近权重越高）。回测中排第一的公司命中 ${pct(sev.top1)}，前三名命中 ${pct(sev.top3)}。</p>`;
+    '';
   for (const [label, pb, nlo, nlo3, flo] of pr.g) {
     const e = INS.meta.prog_eval.find(x => x.label === label);
     h += `<div class="card" style="margin-top:10px;padding:12px"><b>${esc(label)}</b>：未来三年首次担任的概率约 <b style="color:var(--pink)">${pct(pb)}</b>
-      <div class="note">依据：低一级职位共 ${nlo} 部，近三年 ${nlo3} 部，${flo} 年起担任。历史上同类人员的平均比例是 ${pct(e.base)}。这个预测区分能力很弱（AUC ${e.auc.toFixed(2)}），更接近基准率参考。</div></div>`;
+      <div class="note">基准率 ${pct(e.base)}</div></div>`;
   }
   return h + `</div>`;
 }
@@ -514,45 +515,33 @@ function renderStudios() {
   rows.sort((a, b) => b.n - a.n);
   $('studioLede').textContent = `2017–2026 年有 ${rows.length} 家公司以"动画制作"署名至少 8 部作品、且记录中的参与人员不少于 150 人。下面按作品数列出前 40 家，点公司名进入公司视角：看它和哪些公司共用人员、核心人员是谁、人员从哪来到哪去。`;
   const max = rows[0].n;
-  $('studioList').innerHTML = `<table class="stack" style="width:100%;border-collapse:collapse"><thead><tr><th>公司</th><th>作品</th><th>参与人员</th><th>留任率</th><th>主要班底</th></tr></thead><tbody>${rows.slice(0, 40).map(r => `<tr><td>${slink(r.s)}<div class="barbox" style="max-width:220px"><div class="bar" style="width:${r.n / max * 100}%"></div></div></td><td>${r.n}</td><td>${fmt(r.staff)}</td><td>${r.ret == null ? '<span class="mute">—</span>' : pct(r.ret)}</td><td class="small">${esc(teamName(r.team))}</td></tr>`).join('')}</tbody></table>`;
+  $('studioList').innerHTML = `<table class="stack" style="width:100%;border-collapse:collapse"><thead><tr><th>公司</th><th>作品</th><th>参与人员</th><th>留任率</th><th>主要班底</th></tr></thead><tbody>${rows.slice(0, 40).map((r, k) => `<tr${k >= 12 ? ' class="more"' : ''}><td>${slink(r.s)}<div class="barbox" style="max-width:220px"><div class="bar" style="width:${r.n / max * 100}%"></div></div></td><td>${r.n}</td><td>${fmt(r.staff)}</td><td>${r.ret == null ? '<span class="mute">—</span>' : pct(r.ret)}</td><td class="small">${esc(teamName(r.team))}</td></tr>`).join('')}</tbody></table>`;
 }
 function renderTeams() {
   const C = INS.comms;
   $('teamLede').textContent = `用 2017–2026 年的共同署名做社区发现（Leiden 算法，模块度 ${INS.meta.Q}），把近十年至少 3 部作品的人分成班底，过大的群再细分一层。共 ${C.length} 个十人以上的班底，下面按人数列出前 24 个。班底名取主要公司和核心成员，只是方便称呼。`;
-  $('teamList').innerHTML = C.slice(0, 24).map(c => `<div class="card"><h3>${esc(teamName(c.id))}</h3>
+  $('teamList').innerHTML = C.slice(0, 24).map((c, k) => `<div class="card${k >= 9 ? ' more' : ''}"><h3>${esc(teamName(c.id))}</h3>
     <div class="small mute">${fmt(c.size)} 人 · 近十年 ${fmt(c.credits)} 条署名</div>
     <p class="small" style="margin:8px 0 4px">核心成员：${c.top.slice(0, 6).map(i => plink(i)).join('、')}</p>
     <p class="small" style="margin:4px 0">公司：${c.studios.slice(0, 3).map(([s, n, sh]) => `${slink(s)} ${pct(sh)}`).join('，')}</p>
-    <p class="small" style="margin:4px 0">代表作：${c.works.slice(0, 3).map(([sid]) => { const j = W.findIndex(w => w[0] === sid); return j >= 0 ? wlink(j) : ''; }).join('、')}</p>
-    <div>${c.roles.slice(0, 4).map(([k, n]) => `<span class="tag">${esc((G.find(g => g[0] === k) || [k, k])[1])} ${fmt(n)}</span>`).join('')}</div></div>`).join('');
+    <p class="small" style="margin:4px 0">代表作：${c.works.slice(0, 3).map(([sid]) => { const j = W.findIndex(w => w[0] === sid); return j >= 0 ? wlink(j) : ''; }).join('、')}</p></div>`).join('');
 }
 
 function renderEvals() {
   const ev = INS.meta.collab_eval, sev = INS.meta.studio_ev;
   const cal = ev.calib.map(([lo, hi, n, pm, ym]) => `<div class="row"><div>模型说 ${pct(lo)}–${pct(Math.min(hi, 1))}<div class="barbox"><div class="bar" style="width:${pm * 100}%;background:var(--sky)"></div></div><div class="barbox"><div class="bar" style="width:${ym * 100}%;background:var(--pink)"></div></div></div><span class="small">${pct(pm)} / <b>${pct(ym)}</b></span></div>`).join('');
   $('evals').innerHTML = `
-  <div class="card"><h3>再次共同署名</h3><div class="big">${ev.auc.toFixed(2)}</div><div class="small mute">AUC（0.5 为随机，1 为完美）</div>
-    <p class="small">用截至 ${ev.train_T} 年的数据训练，再用截至 ${ev.test_T} 年的数据预测 ${ev.test_T + 1}–${ev.test_T + 2} 年，共 ${fmt(ev.n_pairs)} 对近期都活跃的老搭档，其中 ${pct(ev.pos_rate)} 真的再次共同署名。</p>
-    <p class="small">每人概率最高的 5 位里平均 ${pct(ev.p5)} 命中；直接挑"近三年、合作次数最多"的 5 位是 ${pct(ev.p5_naive)}。<b>排序上模型没有比简单规则强</b>，它的价值是给出校准过的概率。</p></div>
-  <div class="card"><h3>概率校准</h3><p class="note" style="margin-top:0">蓝：模型给出的平均概率；粉：实际再合作比例。</p>${cal}</div>
-  <div class="card"><h3>下一部作品的公司</h3><div class="big">${pct(sev.top1)}</div><div class="small mute">排第一的公司命中率（前三名 ${pct(sev.top3)}）</div>
-    <p class="small">用截至 ${sev.T} 年近五年的作品，预测 ${sev.T + 1}–${sev.T + 2} 年的作品出自哪家公司，${fmt(sev.n)} 人参与评估。</p></div>
-  ${INS.meta.prog_eval.map(e => `<div class="card"><h3>${esc(e.label)}</h3><div class="big">${pct(e.base)}</div><div class="small mute">三年内首次担任的历史比例</div>
-    <p class="small">样本 ${fmt(e.n)} 人（近三年低一级职位至少 2 部、尚未担任过高一级职位）。模型 AUC 只有 ${e.auc.toFixed(2)}：仅凭署名数量很难预测谁会升职，页面上的这类数字请当作基准率参考。</p></div>`).join('')}
+  <div class="card"><h3>再次共同署名</h3><div class="big">${ev.auc.toFixed(2)}</div><div class="small mute">AUC（0.5 为随机，1 为完美）</div></div>
+  <div class="card"><h3>概率校准</h3><p class="note" style="margin-top:0">蓝 = 预测，粉 = 实际</p>${cal}</div>
+  <div class="card"><h3>下一部作品的公司</h3><div class="big">${pct(sev.top1)}</div><div class="small mute">排第一的公司命中率（前三名 ${pct(sev.top3)}）</div></div>
+  ${INS.meta.prog_eval.map(e => `<div class="card"><h3>${esc(e.label)}</h3><div class="big">${pct(e.base)}</div><div class="small mute">三年内晋升的基准率</div></div>`).join('')}
   <div class="card" style="grid-column:1/-1"><h3>未上映作品的人员预测</h3>
-    <p class="small" style="margin-top:0">用 2021–2023 年的作品训练，假装 2024–2025 年的作品只公布了导演和制作公司，再看预测的人是否真的担任了该职位。候选人来自三处：前作同职位、导演的常合作者、制作公司近五年的同职位人员。</p>
-    <div class="tbl"><table><thead><tr><th>职位</th><th>测试作品</th><th>概率最高者命中</th><th>实际担任者落在前三名的比例</th><th>模型给 ≥80% 时实际命中</th></tr></thead><tbody>${Object.values(W2.ev).map(e => { const hi = e.calib.find(c => c[0] >= .8); return `<tr><td>${esc(e.label)}</td><td>${e.works}</td><td>${pct(e.top1)}</td><td>${pct(e.rec3)}</td><td>${hi && hi[2] >= 10 ? `${pct(hi[4])} <span class="mute small">(${hi[2]})</span>` : '<span class="mute">样本太少</span>'}</td></tr>`; }).join('')}</tbody></table></div>
-    <p class="note">系列构成、人物设定、音乐、色彩设计这类通常只有一人担任的职位，高概率预测大约九成可靠；作画监督、分镜、演出每部有很多人，单个名字的命中率明显更低。没有前作、导演也很少合作过的新作，经常无法给出预测。</p></div>`;
+    <div class="tbl"><table><thead><tr><th>职位</th><th>测试作品</th><th>概率最高者命中</th><th>实际担任者落在前三名的比例</th><th>模型给 ≥80% 时实际命中</th></tr></thead><tbody>${Object.values(W2.ev).map(e => { const hi = e.calib.find(c => c[0] >= .8); return `<tr><td>${esc(e.label)}</td><td>${e.works}</td><td>${pct(e.top1)}</td><td>${pct(e.rec3)}</td><td>${hi && hi[2] >= 10 ? `${pct(hi[4])} <span class="mute small">(${hi[2]})</span>` : '<span class="mute">样本太少</span>'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
 }
 
 function renderAbout() {
   const m = INS.meta;
-  $('about').innerHTML = `<p style="margin-top:0"><b>来源</b>：Bangumi 官方每周导出的 wiki 数据（${esc(m.dump)}，<a href="https://github.com/bangumi/Archive" target="_blank" rel="noopener">bangumi/Archive</a>），只用条目、人物和"条目—人物"职位关系，不含任何用户的收藏或评分。</p>
-  <p><b>补充来源</b>：ufotable 相关的 ${m.kfsl.works} 部作品另外合并了 <a href="https://keyframe-staff-list.com/" target="_blank" rel="noopener">KeyFrame Staff List</a> 的制作人员表（${m.kfsl.lists} 份，由使用者从网站逐份下载），补充或细化了 ${fmt(m.kfsl.added)} 条"人员—作品"署名，新增 ${m.kfsl.kpeople} 位 Bangumi 中没有的人员（链接到 KFSL）。这些制作人员表由 KFSL 社区整理，作者包括 ${esc([...new Set(m.kfsl.authors.flatMap(a => a.split(/,\s*/)))].filter(a => a && a !== 'Unknown').join('、'))} 等，原始资料主要来自"アニメスタッフデータベース"。只收录官方署名，标为未署名（NC）的记录和导出文件中的识别用占位条目都已剔除。人名先按日文名对应，再用罗马字辅助核对，同名而无法确定的人保持分开。</p>
-  <p><b>范围</b>：放送或上映日期在 2000–2027 年、平台为 TV / WEB / OVA / 剧场版、非 NSFW 的动画条目；收录 ${G.map(g => g[1]).join('、')} 这些职位；至少有 2 部作品署名的个人。制作公司取"动画制作"一栏。</p>
-  <p><b>作品视角</b>：作品之间的连线表示共用的制作人员人数。系列关系（前作、续作、番外）来自 Bangumi 的条目关联。"即将上映"指 Bangumi 上上映日期晚于 ${TODAY} 的条目，其中"预测"标记的名字是模型推断，其余都是已公布的人员。</p>
-  <p><b>哪些是事实，哪些是推断</b>：作品数、共同作品、职业轨迹、已公布作品都直接来自署名记录，点开都能对照 Bangumi 原条目。班底、桥梁人物、人员流向是统计结果。概率是模型推断，回测结果见上一节。</p>
-  <p><b>局限</b>：Bangumi 由用户编辑，原画、第二原画等职位的记录常不完整，越新的作品越可能没录全；2027 年及之后的条目通常只有主创。"共同署名"不等于直接共事。同名的人可能被合并，同一人也可能有多个条目。国产动画和日本动画的班底在分群结果里基本是分开的，所以搜索国内制作人员时，看到的多是国内公司的群。</p>`;
+  $('about').innerHTML = `数据：<a href="https://github.com/bangumi/Archive" target="_blank" rel="noopener">Bangumi</a>（${esc(m.dump)}）· ufotable 部分补充自 <a href="https://keyframe-staff-list.com/" target="_blank" rel="noopener">KeyFrame Staff List</a>（${esc([...new Set(m.kfsl.authors.flatMap(a => a.split(/,\s*/)))].filter(a => a && a !== 'Unknown').slice(0, 4).join('、'))} 等整理）`;
 }
 
 // ---------- work view ----------
@@ -619,13 +608,12 @@ function renderWork(j) {
   if (up) {
     h += `<div class="sec"><h3>人员预测（尚未公布的职位）</h3>`;
     const roles = pred ? Object.entries(pred.p) : [];
-    if (!roles.length) h += `<p class="note">已公布的信息太少（通常需要至少知道导演和制作公司），没有可靠的预测。</p>`;
+    if (!roles.length) h += `<p class="note">信息不足，暂无预测。</p>`;
     else {
-      h += `<p class="note" style="margin-top:0">依据：${pred.pq != null ? `前作 ${wlink(pred.pq)} 的人员、` : ''}已公布导演的常合作者、制作公司近五年的同职位人员。只列概率 5% 以上、每个职位最多 3 人。</p>`;
       h += roles.sort((a, b) => MAIN.indexOf(a[0]) - MAIN.indexOf(b[0])).map(([key, l]) => {
         const ev = W2.ev[key]; const hi = ev && ev.calib.find(c => c[0] >= .8);
-        return `<div class="card" style="padding:10px 12px;margin:8px 0"><b>${esc(glabel(key))}</b>${l.map(([p, pb, inpq, dc, sc]) => `<div class="row"><div>${plink(p)}<div class="barbox"><div class="bar" style="width:${pb * 100}%;background:var(--pink)"></div></div><span class="note">${[inpq ? '前作担任此职' : '', dc ? `与导演合作过 ${dc} 部（此职位）` : '', sc ? `该公司近五年此职位 ${sc} 部` : ''].filter(Boolean).join('，')}</span></div><b>${pct(pb)}</b></div>`).join('')}
-          ${ev ? `<p class="note" style="margin:4px 0 0">回测：概率最高者命中 ${pct(ev.top1)}${hi ? `；模型给 80% 以上时，实际命中 ${pct(hi[4])}（${hi[2]} 个这样的预测）` : ''}。</p>` : ''}</div>`;
+        return `<div class="card" style="padding:10px 12px;margin:8px 0"><b>${esc(glabel(key))}</b>${l.map(([p, pb, inpq, dc, sc]) => `<div class="row"><div>${plink(p)}<div class="barbox"><div class="bar" style="width:${pb * 100}%;background:var(--pink)"></div></div><span class="note">${[inpq ? '前作同职' : '', dc ? `导演合作 ${dc}` : '', sc ? `该社 ${sc} 部` : ''].filter(Boolean).join(' · ')}</span></div><b>${pct(pb)}</b></div>`).join('')}
+          ${ev ? `<p class="note" style="margin:4px 0 0">${hi ? `回测：≥80% 时命中 ${pct(hi[4])}` : `回测：首选命中 ${pct(ev.top1)}`}</p>` : ''}</div>`;
       }).join('');
     }
     h += `</div>`;
@@ -642,7 +630,7 @@ function renderWork(j) {
     h += `<div class="sec"><details><summary style="cursor:pointer;min-height:36px"><b>逐集人员表</b> <span class="mute small">来自 KeyFrame Staff List</span></summary>
       <div class="tbl"><table class="small" style="margin-top:6px"><thead><tr><th style="text-align:start">集</th><th style="text-align:start">分镜</th><th style="text-align:start">演出</th><th style="text-align:start">作画监督</th></tr></thead><tbody>${rowsE}</tbody></table></div></details></div>`;
   }
-  if (E.alters.length) h += `<div class="sec"><h3>共用人员最多的作品</h3>${E.alters.slice(0, 8).map(([x, o]) => `<div class="row"><div>${wlink(x)} <span class="mute small">${W[x][3].slice(0, 4)}</span></div><button class="lnk small" data-sharedwork="${x}">${o.n} 人</button></div>`).join('')}<p class="note">点人数可看是哪些人、各自担任什么。</p></div>`;
+  if (E.alters.length) h += `<div class="sec"><h3>共用人员最多的作品</h3>${E.alters.slice(0, 8).map(([x, o]) => `<div class="row"><div>${wlink(x)} <span class="mute small">${W[x][3].slice(0, 4)}</span></div><button class="lnk small" data-sharedwork="${x}">${o.n} 人</button></div>`).join('')}</div>`;
   h += `<div id="shared"></div>`;
   $('side').innerHTML = h;
 }
@@ -662,7 +650,7 @@ function renderUpcoming() {
   const top = (j, key) => { const p = W2.up[j]?.p[key]; return p && p.length && p[0][1] >= .3 ? `${plink(p[0][0])} <span class="mute small">${pct(p[0][1])}</span>` : ''; };
   const ann = (j, key) => { const st = workStaff(j, gbit(key)); return [...st.keys()].slice(0, 2).map(p => plink(p)).join('、'); };
   const cell = (j, key) => ann(j, key) || (top(j, key) ? `<span class="tag new" style="margin-right:4px">预测</span>${top(j, key)}` : '<span class="mute">—</span>');
-  $('upList').innerHTML = `<table><thead><tr><th>上映</th><th>作品</th><th>制作公司</th><th>导演</th><th>系列构成</th><th>人物设定</th><th>音乐</th></tr></thead><tbody>${ups.slice(0, 60).map(j => `<tr><td class="small">${W[j][3]}</td><td>${wlink(j)}</td><td class="small">${W[j][5].map(t => slink(t)).join(' / ') || '<span class="mute">未公布</span>'}</td><td class="small">${ann(j, 'dir') || '<span class="mute">未公布</span>'}</td><td class="small">${cell(j, 'comp')}</td><td class="small">${cell(j, 'cd')}</td><td class="small">${cell(j, 'music')}</td></tr>`).join('')}</tbody></table><p class="note" style="padding:0 6px">没有"预测"标记的名字是已公布的人员；只在模型给出 30% 以上时才显示预测。</p>`;
+  $('upList').innerHTML = `<table><thead><tr><th>上映</th><th>作品</th><th>制作公司</th><th>导演</th><th>系列构成</th><th>人物设定</th><th>音乐</th></tr></thead><tbody>${ups.slice(0, 60).map((j, k) => `<tr${k >= 12 ? ' class="more"' : ''}><td class="small">${W[j][3]}</td><td>${wlink(j)}</td><td class="small">${W[j][5].map(t => slink(t)).join(' / ') || '<span class="mute">未公布</span>'}</td><td class="small">${ann(j, 'dir') || '<span class="mute">未公布</span>'}</td><td class="small">${cell(j, 'comp')}</td><td class="small">${cell(j, 'cd')}</td><td class="small">${cell(j, 'music')}</td></tr>`).join('')}</tbody></table>`;
 }
 
 // ---------- load ----------
