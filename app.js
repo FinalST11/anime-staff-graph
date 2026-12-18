@@ -7,7 +7,8 @@ const pct = x => Math.round(x * 100) + '%';
 const PLAT = {1:'TV',2:'OVA',3:'剧场版',5:'WEB'};
 const COLORS = ['#ff5c8a','#8fd3ff','#ffd166','#7ae582','#c792ea','#ff9f43','#4dd0e1','#f78fb3','#a3e635','#f472b6'];
 
-let W, P, S, PRED, INS, G, pw, byBgm, sByBgm, teamInfo = {};
+let W, P, S, PRED, INS, W2, G, pw, byBgm, sByBgm, wBySid, teamInfo = {};
+const last = { p: null, s: null, w: null }, crumbs = [];
 let focus = null, mode = 'p', watch = [];
 try { watch = JSON.parse(localStorage.getItem('staffgraph.watch') || '[]'); } catch (e) {}
 const saveWatch = () => { try { localStorage.setItem('staffgraph.watch', JSON.stringify(watch)); } catch (e) {} };
@@ -26,7 +27,8 @@ const pfull = i => P[i][2] ? `${P[i][2]}（${P[i][1]}）` : P[i][1];
 const sname = s => S[s][2] || S[s][1];
 const wname = j => W[j][2] || W[j][1];
 const wyear = j => +W[j][3].slice(0, 4);
-const wlink = j => `<a href="https://bgm.tv/subject/${W[j][0]}" target="_blank" rel="noopener">${esc(wname(j))}</a>`;
+const wlink = j => `<button class="lnk" data-wk="${j}">${esc(wname(j))}</button>`;
+const wext = j => `<a href="https://bgm.tv/subject/${W[j][0]}" target="_blank" rel="noopener">Bangumi 页面</a>`;
 const roles = m => G.filter((g, b) => m & (1 << b)).map(g => g[1]);
 const teamName = t => teamInfo[t] ? teamInfo[t].label : '小型或零散群体';
 
@@ -58,6 +60,7 @@ function init() {
   W.forEach((w, j) => { const f = w[6]; for (let k = 0; k < f.length; k += 2) pw[f[k]].push([j, f[k + 1]]); });
   sw = S.map(() => []); W.forEach((w, j) => { for (const t of w[5]) sw[t].push(j); });
   sByBgm = new Map(S.map((x, i) => [x[0], i]));
+  wBySid = new Map(W.map((w, j) => [w[0], j]));
   for (const c of INS.comms) {
     const st = c.studios.slice(0, 2).map(x => sname(x[0])).join(' / ');
     teamInfo[c.id] = { label: `${st || '无公司信息'} · ${pname(c.top[0])}等`, c };
@@ -66,7 +69,7 @@ function init() {
   rf.innerHTML += G.map((g, b) => `<option value="${1 << b}">${esc(g[1])}</option>`).join('');
   const m = INS.meta;
   $('lede').textContent = `把 Bangumi 上 2000–2027 年 ${fmt(m.nworks)} 部动画（TV、WEB、OVA、剧场版）的制作人员表连成一张网：${fmt(m.nstaff)} 名制作人员、${fmt(m.ncredits)} 条署名。看谁和谁经常同署名，属于哪个班底，在哪些公司之间流动，以及接下来可能和谁再次合作。搜索框也能搜公司，进入公司视角，看它和哪些公司共用人员、人员从哪来到哪去。ufotable 的作品另外用 KeyFrame Staff List 的逐集数据做了补充。`;
-  renderStructure(); renderStudios(); renderTeams(); renderEvals(); renderAbout(); renderWatch();
+  renderStructure(); renderUpcoming(); renderStudios(); renderTeams(); renderEvals(); renderAbout(); renderWatch();
   if (!route()) setFocus(byBgm.get(12606) ?? 0, false);
 }
 
@@ -79,8 +82,11 @@ $('q').addEventListener('input', () => {
   hits.sort((a, b) => P[b][4] - P[a][4]);
   const sh = []; for (let i = 0; i < S.length; i++) if (sw[i].length && (S[i][1].toLowerCase().includes(q) || S[i][2].toLowerCase().includes(q))) sh.push(i);
   sh.sort((a, b) => sw[b].length - sw[a].length);
-  box.innerHTML = sh.slice(0, 4).map(i => `<button data-s="${i}" role="option"><span>${esc(sfull(i))} <span class="tag new">公司</span></span><span class="mute small">${sw[i].length} 部作品</span></button>`).join('') +
-    hits.slice(0, 12 - Math.min(4, sh.length)).map(i => `<button data-p="${i}" role="option"><span>${esc(pfull(i))}</span><span class="mute small">${P[i][4]} 部 · ${esc(roles(P[i][7]).slice(0, 2).join('/'))}</span></button>`).join('') || '<div class="mute small" style="padding:12px">没有找到</div>';
+  const wh = []; for (let j = 0; j < W.length && wh.length < 300; j++) if (W[j][1].toLowerCase().includes(q) || W[j][2].toLowerCase().includes(q)) wh.push(j);
+  wh.sort((a, b) => W[b][7] - W[a][7]);
+  const nw = Math.min(4, wh.length), ns = Math.min(3, sh.length);
+  box.innerHTML = wh.slice(0, nw).map(j => `<button data-wk="${j}" role="option"><span>${esc(wname(j))} <span class="tag" style="border-color:var(--sky);color:var(--sky)">作品</span></span><span class="mute small">${W[j][3].slice(0, 4)} · ${esc(PLAT[W[j][4]] || '')}${W[j][5].length ? ' · ' + esc(sname(W[j][5][0])) : ''}</span></button>`).join('') + sh.slice(0, ns).map(i => `<button data-s="${i}" role="option"><span>${esc(sfull(i))} <span class="tag new">公司</span></span><span class="mute small">${sw[i].length} 部作品</span></button>`).join('') +
+    hits.slice(0, 12 - nw - ns).map(i => `<button data-p="${i}" role="option"><span>${esc(pfull(i))}</span><span class="mute small">${P[i][4]} 部 · ${esc(roles(P[i][7]).slice(0, 2).join('/'))}</span></button>`).join('') || '<div class="mute small" style="padding:12px">没有找到</div>';
   box.style.display = 'block';
 });
 $('q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('sug').querySelector('button'); if (b) b.click(); } });
@@ -89,6 +95,14 @@ document.addEventListener('click', e => {
   if (b) { e.preventDefault(); setFocus(+b.dataset.p); $('sug').style.display = 'none'; $('q').value = ''; return; }
   const w = e.target.closest('[data-w]');
   if (w) { toggleWatch(+w.dataset.w); return; }
+  const wk = e.target.closest('[data-wk]');
+  if (wk) { e.preventDefault(); setWork(+wk.dataset.wk); $('sug').style.display = 'none'; $('q').value = ''; return; }
+  const sw2 = e.target.closest('[data-sharedwork]');
+  if (sw2) { showSharedWork(+sw2.dataset.sharedwork); return; }
+  const md = e.target.closest('[data-mode]');
+  if (md) { switchMode(md.dataset.mode); return; }
+  const cb = e.target.closest('[data-crumb]');
+  if (cb) { const [t, id] = cb.dataset.crumb.split(':'); go(t, +id); return; }
   const sb = e.target.closest('[data-s]');
   if (sb) { e.preventDefault(); setStudio(+sb.dataset.s); $('sug').style.display = 'none'; $('q').value = ''; return; }
   const ss = e.target.closest('[data-sharedstaff]');
@@ -97,17 +111,34 @@ document.addEventListener('click', e => {
   if (sh) { showShared(+sh.dataset.shared); return; }
   if (!e.target.closest('#search')) $('sug').style.display = 'none';
 });
-for (const id of ['range', 'rolef', 'topn', 'sameep']) $(id).addEventListener('change', () => { if (focus != null) { draw(); mode === 's' ? renderStudio(focus) : renderSide(focus); } });
+for (const id of ['range', 'rolef', 'topn', 'sameep']) $(id).addEventListener('change', () => { if (focus != null) { draw(); panel(); } });
 function route() {
-  const h = location.hash.match(/^#([ps])-(-?\d+)$/); if (!h) return false;
+  const h = location.hash.match(/^#([psw])-(-?\d+)$/); if (!h) return false;
+  if (h[1] === 'w' && wBySid.has(+h[2])) { const j = wBySid.get(+h[2]); if (mode !== 'w' || j !== focus) setWork(j, false); return true; }
   if (h[1] === 'p' && byBgm.has(+h[2])) { const i = byBgm.get(+h[2]); if (mode !== 'p' || i !== focus) setFocus(i, false); return true; }
   if (h[1] === 's' && sByBgm.has(+h[2])) { const i = sByBgm.get(+h[2]); if (mode !== 's' || i !== focus) setStudio(i, false); return true; }
   return false;
 }
 addEventListener('hashchange', route);
 
+const panel = () => mode === 's' ? renderStudio(focus) : mode === 'w' ? renderWork(focus) : renderSide(focus);
+function go(t, id) { t === 'p' ? setFocus(id) : t === 's' ? setStudio(id) : setWork(id); }
+function switchMode(t) {
+  const d = { p: last.p ?? byBgm.get(12606) ?? 0, s: last.s ?? sByBgm.get(3059) ?? 0, w: last.w ?? wBySid.get(245665) ?? 0 };
+  go(t, d[t]);
+}
+// breadcrumb trail + mode tabs
+function nav(t, id) {
+  last[t] = id;
+  const k = crumbs.findIndex(c => c.t === t && c.id === id); if (k >= 0) crumbs.splice(k, 1);
+  crumbs.push({ t, id }); while (crumbs.length > 8) crumbs.shift();
+  const nm = c => c.t === 'p' ? pname(c.id) : c.t === 's' ? sname(c.id) : wname(c.id);
+  const TL = { p: '人', s: '社', w: '作' };
+  $('crumbs').innerHTML = crumbs.length > 1 ? '<span class="mute small">最近看过：</span>' + crumbs.slice(0, -1).reverse().map(c => `<button class="chip" data-crumb="${c.t}:${c.id}"><span class="tag" style="margin:0">${TL[c.t]}</span>${esc(nm(c).slice(0, 14))}</button>`).join('') : '';
+  for (const b of document.querySelectorAll('[data-mode]')) b.classList.toggle('on', b.dataset.mode === t);
+}
 function setFocus(i, push = true) {
-  focus = i; mode = 'p'; $('sameep').disabled = false;
+  focus = i; mode = 'p'; $('sameep').disabled = false; nav('p', i);
   if (push) { history.replaceState(null, '', '#p-' + P[i][0]); track('p', P[i][0], '人物：' + pname(i)); }
   draw(); renderSide(i);
   if (push && innerWidth < 900) $('gbox').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -168,7 +199,8 @@ function render(sp) {
     .on('click', (e, d) => d.focal ? sp.onEdge(null) : sp.onNode(d.id))
     .on('keydown', (e, d) => { if (e.key === 'Enter' && !d.focal) sp.onNode(d.id); })
     .on('mousemove', (e, d) => { const t = $('tip'); t.style.display = 'block'; t.style.left = Math.min(e.clientX + 14, innerWidth - 290) + 'px'; t.style.top = e.clientY + 14 + 'px'; t.innerHTML = sp.tip(d); })
-    .on('mouseleave', () => $('tip').style.display = 'none')
+    .on('mouseenter', (e, d) => hl(d.id))
+    .on('mouseleave', () => { $('tip').style.display = 'none'; hl(null); })
     .call(d3.drag().on('start', (e, d) => { if (!e.active) sim.alphaTarget(.2).restart(); d.fx = d.x; d.fy = d.y; })
       .on('drag', (e, d) => { const [px, py] = d3.pointer(e.sourceEvent, el); d.fx = cx + (px - cx) / kx; d.fy = cy + (py - cy) / ky; })
       .on('end', (e, d) => { if (!e.active) sim.alphaTarget(0); if (!d.focal) { d.fx = null; d.fy = null; } }));
@@ -186,7 +218,23 @@ function render(sp) {
       ns.attr('cx', X).attr('cy', Y); ts.attr('x', X).attr('y', Y);
     });
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { sim.stop(); for (let k = 0; k < 300; k++) sim.tick(); sim.on('tick')(); }
+  // neighbour highlight (hover a node, or a name in the side panel)
+  const nb = new Map(nodes.map(d => [d.id, new Set([d.id])]));
+  for (const l of links) { const a = typeof l.source === 'object' ? l.source.id : l.source, b = typeof l.target === 'object' ? l.target.id : l.target; nb.get(a)?.add(b); nb.get(b)?.add(a); }
+  function hl(id) {
+    const S2 = id == null ? null : nb.get(id); if (id != null && !S2) return;
+    ns.attr('opacity', d => !S2 || S2.has(d.id) ? 1 : .12).attr('stroke', d => d.id === id ? '#ff5c8a' : d.focal ? '#fff' : '#071d33').attr('stroke-width', d => d.id === id ? 3 : d.focal ? 3 : 1.5);
+    ls.attr('stroke-opacity', l => { if (!S2) return l.ego ? .55 : .35; const a = l.source.id ?? l.source, b = l.target.id ?? l.target; return (a === id || b === id) ? .9 : .04; });
+    ts.attr('opacity', d => !S2 || S2.has(d.id) ? 1 : .15);
+  }
+  render.hl = hl;
 }
+// hovering a name in the side panel highlights the same node in the graph
+document.addEventListener('mouseover', e => {
+  if (!render.hl || !e.target.closest('#side, #teams')) return;
+  const b = e.target.closest(mode === 'p' ? '[data-p]' : mode === 's' ? '[data-s]' : '[data-wk]');
+  render.hl(b ? +b.dataset[mode === 'p' ? 'p' : mode === 's' ? 's' : 'wk'] : null);
+});
 // team colour scale: the most frequent teams among the given ids get colours
 function teamScale(teamOf, ids, focalId) {
   const tc = new Map();
@@ -199,6 +247,7 @@ function teamScale(teamOf, ids, focalId) {
 }
 function draw() {
   if (mode === 's') return drawStudio();
+  if (mode === 'w') return drawWork();
   const f = focus, E = ego(f);
   const T = teamScale(p => P[p][3], E.alters.map(a => a[0]), f);
   $('gnote').textContent = '越靠近中心，共同署名的作品越多；线越粗，作品越多。点圆点切换人物，点连线看共同作品。颜色是班底：';
@@ -291,7 +340,7 @@ function track(kind, id, title) {
   try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: location.pathname + '#' + kind + '-' + id, title, event: false }); } catch (e) {}
 }
 function setStudio(s, push = true) {
-  mode = 's'; focus = s; $('sameep').disabled = true;
+  mode = 's'; focus = s; $('sameep').disabled = true; nav('s', s);
   if (push) { history.replaceState(null, '', '#s-' + S[s][0]); track('s', S[s][0], '公司：' + sname(s)); }
   draw(); renderStudio(s);
   if (push && innerWidth < 900) $('gbox').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -383,7 +432,7 @@ function renderSide(i) {
   <div class="facts"><div><b>${p[4]}</b><span>部作品</span></div><div><b>${p[5]}–${Math.min(p[6], 2027)}</b><span>署名年份</span></div><div><b>${E ? E.cnt.size : 0}</b><span>合作者（当前时间范围）</span></div></div>
   <div>${rtop.slice(0, 6).map(([b, n]) => `<span class="tag">${esc(G[b][1])} ${n}</span>`).join('')}</div>
   <p class="small" style="margin:10px 0 0">所属班底：<b>${esc(teamName(p[3]))}</b>${p[3] < 0 ? '（近十年作品不足 3 部，未参与分群）' : ''}</p>
-  <div class="sec"><h3>职业轨迹</h3><div class="scroll">${careerHeat(i)}</div><p class="note">每格是一年里以该职位署名的作品数，颜色越亮越多。</p></div>`;
+  <div class="sec"><h3>职业轨迹</h3><div class="tbl">${careerHeat(i)}</div><p class="note">每格是一年里以该职位署名的作品数，颜色越亮越多。</p></div>`;
   if (upcoming.length) h += `<div class="sec"><h3>已公布的未来作品</h3><ul class="wlist">${wl(upcoming)}</ul></div>`;
   h += `<div class="sec"><h3>最近作品</h3><ul class="wlist">${wl(recent)}</ul></div>`;
   if (stop.length) h += `<div class="sec"><h3>常合作的制作公司</h3>${stop.map(([s, n]) => `<div class="row"><div>${slink(s)}<div class="barbox"><div class="bar" style="width:${n / stop[0][1] * 100}%"></div></div></div><span>${n} 部</span></div>`).join('')}</div>`;
@@ -489,7 +538,11 @@ function renderEvals() {
   <div class="card"><h3>下一部作品的公司</h3><div class="big">${pct(sev.top1)}</div><div class="small mute">排第一的公司命中率（前三名 ${pct(sev.top3)}）</div>
     <p class="small">用截至 ${sev.T} 年近五年的作品，预测 ${sev.T + 1}–${sev.T + 2} 年的作品出自哪家公司，${fmt(sev.n)} 人参与评估。</p></div>
   ${INS.meta.prog_eval.map(e => `<div class="card"><h3>${esc(e.label)}</h3><div class="big">${pct(e.base)}</div><div class="small mute">三年内首次担任的历史比例</div>
-    <p class="small">样本 ${fmt(e.n)} 人（近三年低一级职位至少 2 部、尚未担任过高一级职位）。模型 AUC 只有 ${e.auc.toFixed(2)}：仅凭署名数量很难预测谁会升职，页面上的这类数字请当作基准率参考。</p></div>`).join('')}`;
+    <p class="small">样本 ${fmt(e.n)} 人（近三年低一级职位至少 2 部、尚未担任过高一级职位）。模型 AUC 只有 ${e.auc.toFixed(2)}：仅凭署名数量很难预测谁会升职，页面上的这类数字请当作基准率参考。</p></div>`).join('')}
+  <div class="card" style="grid-column:1/-1"><h3>未上映作品的人员预测</h3>
+    <p class="small" style="margin-top:0">用 2021–2023 年的作品训练，假装 2024–2025 年的作品只公布了导演和制作公司，再看预测的人是否真的担任了该职位。候选人来自三处：前作同职位、导演的常合作者、制作公司近五年的同职位人员。</p>
+    <div class="tbl"><table><thead><tr><th>职位</th><th>测试作品</th><th>概率最高者命中</th><th>实际担任者落在前三名的比例</th><th>模型给 ≥80% 时实际命中</th></tr></thead><tbody>${Object.values(W2.ev).map(e => { const hi = e.calib.find(c => c[0] >= .8); return `<tr><td>${esc(e.label)}</td><td>${e.works}</td><td>${pct(e.top1)}</td><td>${pct(e.rec3)}</td><td>${hi && hi[2] >= 10 ? `${pct(hi[4])} <span class="mute small">(${hi[2]})</span>` : '<span class="mute">样本太少</span>'}</td></tr>`; }).join('')}</tbody></table></div>
+    <p class="note">系列构成、人物设定、音乐、色彩设计这类通常只有一人担任的职位，高概率预测大约九成可靠；作画监督、分镜、演出每部有很多人，单个名字的命中率明显更低。没有前作、导演也很少合作过的新作，经常无法给出预测。</p></div>`;
 }
 
 function renderAbout() {
@@ -497,16 +550,127 @@ function renderAbout() {
   $('about').innerHTML = `<p style="margin-top:0"><b>来源</b>：Bangumi 官方每周导出的 wiki 数据（${esc(m.dump)}，<a href="https://github.com/bangumi/Archive" target="_blank" rel="noopener">bangumi/Archive</a>），只用条目、人物和"条目—人物"职位关系，不含任何用户的收藏或评分。</p>
   <p><b>补充来源</b>：ufotable 相关的 ${m.kfsl.works} 部作品另外合并了 <a href="https://keyframe-staff-list.com/" target="_blank" rel="noopener">KeyFrame Staff List</a> 的制作人员表（${m.kfsl.lists} 份，由使用者从网站逐份下载），补充或细化了 ${fmt(m.kfsl.added)} 条"人员—作品"署名，新增 ${m.kfsl.kpeople} 位 Bangumi 中没有的人员（链接到 KFSL）。这些制作人员表由 KFSL 社区整理，作者包括 ${esc([...new Set(m.kfsl.authors.flatMap(a => a.split(/,\s*/)))].filter(a => a && a !== 'Unknown').join('、'))} 等，原始资料主要来自"アニメスタッフデータベース"。只收录官方署名，标为未署名（NC）的记录和导出文件中的识别用占位条目都已剔除。人名先按日文名对应，再用罗马字辅助核对，同名而无法确定的人保持分开。</p>
   <p><b>范围</b>：放送或上映日期在 2000–2027 年、平台为 TV / WEB / OVA / 剧场版、非 NSFW 的动画条目；收录 ${G.map(g => g[1]).join('、')} 这些职位；至少有 2 部作品署名的个人。制作公司取"动画制作"一栏。</p>
+  <p><b>作品视角</b>：作品之间的连线表示共用的制作人员人数。系列关系（前作、续作、番外）来自 Bangumi 的条目关联。"即将上映"指 Bangumi 上上映日期晚于 ${TODAY} 的条目，其中"预测"标记的名字是模型推断，其余都是已公布的人员。</p>
   <p><b>哪些是事实，哪些是推断</b>：作品数、共同作品、职业轨迹、已公布作品都直接来自署名记录，点开都能对照 Bangumi 原条目。班底、桥梁人物、人员流向是统计结果。概率是模型推断，回测结果见上一节。</p>
   <p><b>局限</b>：Bangumi 由用户编辑，原画、第二原画等职位的记录常不完整，越新的作品越可能没录全；2027 年及之后的条目通常只有主创。"共同署名"不等于直接共事。同名的人可能被合并，同一人也可能有多个条目。国产动画和日本动画的班底在分群结果里基本是分开的，所以搜索国内制作人员时，看到的多是国内公司的群。</p>`;
 }
 
+// ---------- work view ----------
+const MAIN = ['dir', 'adir', 'comp', 'script', 'cd', 'cad', 'music', 'art', 'color', 'photo', 'sound', 'cg', 'edit'];
+const MANY = ['sb', 'ep', 'ad', 'lo', 'ka', 'ka2'];
+const gbit = k => 1 << G.findIndex(g => g[0] === k);
+const glabel = k => (G.find(g => g[0] === k) || [k, k])[1];
+const isUp = j => W[j][3] > TODAY;
+function workStaff(j, rf) { const fl = W[j][6], out = new Map(); for (let k = 0; k < fl.length; k += 2) if (!rf || fl[k + 1] & rf) out.set(fl[k], fl[k + 1]); return out; }
+function workTeam(j) {
+  const c = new Map(); for (const [p] of workStaff(j, 0)) { const t = P[p][3]; if (t >= 0) c.set(t, (c.get(t) || 0) + 1); }
+  return c.size ? [...c.entries()].sort((a, b) => b[1] - a[1])[0][0] : -1;
+}
+function wego(j) {
+  const [ya, yb] = $('range').value.split('-').map(Number), rf = +$('rolef').value, N = +$('topn').value;
+  const staff = workStaff(j, rf), cnt = new Map();
+  for (const p of staff.keys()) for (const [k, m] of pw[p]) {
+    if (k === j || (rf && !(m & rf))) continue;
+    const y = wyear(k); if (y < ya || y > yb) continue;
+    let o = cnt.get(k); if (!o) cnt.set(k, o = { n: 0, last: y, staff: [] });
+    o.n++; o.staff.push(p);
+  }
+  const alters = [...cnt.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, N);
+  const sets = new Map(alters.map(([k]) => [k, new Set(workStaff(k, rf).keys())]));
+  const links = alters.map(([k, o]) => ({ source: j, target: k, n: o.n, ego: true }));
+  for (let a = 0; a < alters.length; a++) for (let b = a + 1; b < alters.length; b++) {
+    const A = sets.get(alters[a][0]), B = sets.get(alters[b][0]); let n = 0;
+    const [sm, lg] = A.size < B.size ? [A, B] : [B, A]; for (const x of sm) if (lg.has(x)) n++;
+    if (n >= 5) links.push({ source: alters[a][0], target: alters[b][0], n, ego: false });
+  }
+  return { alters, links, cnt, staff, ya, yb };
+}
+function drawWork() {
+  const j = focus, E = wego(j);
+  const T = teamScale(workTeam, E.alters.map(a => a[0]), j);
+  $('gnote').textContent = '中心是所选作品，周围是和它共用制作人员最多的作品：越靠近中心、线越粗，共用的人越多（同系列的前作续作通常最近）。点圆点切换作品，点连线看共用的人员。颜色是该作品人员最主要所属的班底：';
+  $('teams').innerHTML = E.alters.length ? T.legend : `<span class="mute small">${isUp(j) ? '这部作品尚未上映，已公布的人员较少，还没有足够的共同署名。' : '这个时间范围内没有共用人员的作品。'}</span>`;
+  render({ focal: j, alters: E.alters, links: E.links, color: k => T.col(workTeam(k)), label: k => wname(k).slice(0, 14), aria: wname,
+    onNode: setWork, onEdge: showSharedWork,
+    tip: d => `<b>${esc(wname(d.id))}</b><br>${W[d.id][3].slice(0, 7)} · ${esc(PLAT[W[d.id][4]] || '')}${W[d.id][5].length ? ' · ' + esc(sname(W[d.id][5][0])) : ''}<br>${d.focal ? `${E.staff.size} 位制作人员` : `共用制作人员 ${d.n} 人`}` });
+  draw.E = E;
+}
+function setWork(j, push = true) {
+  mode = 'w'; focus = j; $('sameep').disabled = true; nav('w', j);
+  if (push) { history.replaceState(null, '', '#w-' + W[j][0]); track('w', W[j][0], '作品：' + wname(j)); }
+  draw(); renderWork(j);
+  if (push && innerWidth < 900) $('gbox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function renderWork(j) {
+  const w = W[j], E = draw.E, staff = workStaff(j, 0), up = isUp(j), k = kf(j);
+  const rel = W2.rel[j], pred = W2.up[j];
+  const names = (key, max) => { const b = gbit(key), l = [...staff.entries()].filter(([, m]) => m & b).map(([p]) => p); return [l, l.slice(0, max).map(p => plink(p)).join('、') + (l.length > max ? ` 等 ${l.length} 人` : '')]; };
+  let h = `<div><h2>${esc(wname(j))}</h2><div class="mute">${w[2] ? esc(w[1]) + ' · ' : ''}${w[3]} · ${esc(PLAT[w[4]] || '')}${w[5].length ? ' · ' + w[5].map(t => slink(t)).join(' / ') : ''} · ${wext(j)}</div>
+    <div style="margin-top:6px">${up ? '<span class="tag new">尚未上映</span>' : ''}${k ? kbadge : ''}</div></div>
+  <div class="facts"><div><b>${staff.size}</b><span>位制作人员（收录职位）</span></div><div><b>${names('ka', 0)[0].length}</b><span>位原画</span></div><div><b>${k ? k.e.filter(e => e[0] !== 'Overview').length : '—'}</b><span>${k ? '个分集/段落（KFSL）' : '分集数据'}</span></div></div>`;
+  const mainRows = MAIN.map(key => { const [l, t] = names(key, 6); return l.length ? `<div style="margin:5px 0"><span class="tag">${esc(glabel(key))}</span> ${t}</div>` : ''; }).join('');
+  h += `<div class="sec"><h3>主要制作人员</h3>${mainRows || '<p class="note">还没有公布主要制作人员。</p>'}</div>`;
+  const manyRows = MANY.map(key => { const [l, t] = names(key, 40); return l.length ? `<details style="margin:4px 0"><summary class="small" style="cursor:pointer;min-height:32px"><span class="tag">${esc(glabel(key))}</span>${l.length} 人</summary><div class="small" style="padding:4px 0 8px">${t}</div></details>` : ''; }).join('');
+  if (manyRows) h += `<div class="sec"><h3>作画、分镜等多人职位</h3>${manyRows}</div>`;
+  if (rel && (rel[0].length || rel[1].length || rel[2].length)) {
+    const chip = l => l.slice().sort((a, b) => W[a][3] < W[b][3] ? -1 : 1).map(x => `<div class="row"><div>${wlink(x)}</div><span class="mute small">${W[x][3].slice(0, 4)}</span></div>`).join('');
+    h += `<div class="sec"><h3>系列关系</h3>${rel[0].length ? `<p class="small" style="margin:4px 0"><b>前作</b></p>${chip(rel[0])}` : ''}${rel[1].length ? `<p class="small" style="margin:8px 0 4px"><b>续作</b></p>${chip(rel[1])}` : ''}${rel[2].length ? `<p class="small" style="margin:8px 0 4px"><b>番外、总集篇等</b></p>${chip(rel[2])}` : ''}</div>`;
+  }
+  if (up) {
+    h += `<div class="sec"><h3>人员预测（尚未公布的职位）</h3>`;
+    const roles = pred ? Object.entries(pred.p) : [];
+    if (!roles.length) h += `<p class="note">已公布的信息太少（通常需要至少知道导演和制作公司），没有可靠的预测。</p>`;
+    else {
+      h += `<p class="note" style="margin-top:0">依据：${pred.pq != null ? `前作 ${wlink(pred.pq)} 的人员、` : ''}已公布导演的常合作者、制作公司近五年的同职位人员。只列概率 5% 以上、每个职位最多 3 人。</p>`;
+      h += roles.sort((a, b) => MAIN.indexOf(a[0]) - MAIN.indexOf(b[0])).map(([key, l]) => {
+        const ev = W2.ev[key]; const hi = ev && ev.calib.find(c => c[0] >= .8);
+        return `<div class="card" style="padding:10px 12px;margin:8px 0"><b>${esc(glabel(key))}</b>${l.map(([p, pb, inpq, dc, sc]) => `<div class="row"><div>${plink(p)}<div class="barbox"><div class="bar" style="width:${pb * 100}%;background:var(--pink)"></div></div><span class="note">${[inpq ? '前作担任此职' : '', dc ? `与导演合作过 ${dc} 部（此职位）` : '', sc ? `该公司近五年此职位 ${sc} 部` : ''].filter(Boolean).join('，')}</span></div><b>${pct(pb)}</b></div>`).join('')}
+          ${ev ? `<p class="note" style="margin:4px 0 0">回测：概率最高者命中 ${pct(ev.top1)}${hi ? `；模型给 80% 以上时，实际命中 ${pct(hi[4])}（${hi[2]} 个这样的预测）` : ''}。</p>` : ''}</div>`;
+      }).join('');
+    }
+    h += `</div>`;
+  }
+  const tc = new Map(); for (const [p] of staff) { const t = P[p][3]; if (t >= 0) tc.set(t, (tc.get(t) || 0) + 1); }
+  const tt = [...tc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  if (tt.length) h += `<div class="sec"><h3>人员来自哪些班底</h3>${bars(tt.map(([t, n]) => [esc(teamName(t)), n, `${n} 人`]), tt[0][1])}</div>`;
+  if (k && k.e.length > 1) {
+    const rowsE = k.e.filter(e => e[0] !== 'Overview').map(([name, , fl]) => {
+      const pick = key => { const b = gbit(key), o = []; for (let i = 0; i < fl.length; i += 2) if (fl[i + 1] & b) o.push(fl[i]); return o; };
+      const cell = l => l.slice(0, 4).map(p => plink(p)).join('、') + (l.length > 4 ? ` 等${l.length}人` : '');
+      return `<tr><td>${esc(name)}</td><td>${cell(pick('sb'))}</td><td>${cell(pick('ep'))}</td><td>${cell(pick('ad'))}</td></tr>`;
+    }).join('');
+    h += `<div class="sec"><details><summary style="cursor:pointer;min-height:36px"><b>逐集人员表</b> <span class="mute small">来自 KeyFrame Staff List</span></summary>
+      <div class="tbl"><table class="small" style="margin-top:6px"><thead><tr><th style="text-align:start">集</th><th style="text-align:start">分镜</th><th style="text-align:start">演出</th><th style="text-align:start">作画监督</th></tr></thead><tbody>${rowsE}</tbody></table></div></details></div>`;
+  }
+  if (E.alters.length) h += `<div class="sec"><h3>共用人员最多的作品</h3>${E.alters.slice(0, 8).map(([x, o]) => `<div class="row"><div>${wlink(x)} <span class="mute small">${W[x][3].slice(0, 4)}</span></div><button class="lnk small" data-sharedwork="${x}">${o.n} 人</button></div>`).join('')}<p class="note">点人数可看是哪些人、各自担任什么。</p></div>`;
+  h += `<div id="shared"></div>`;
+  $('side').innerHTML = h;
+}
+function showSharedWork(x) {
+  const box = $('shared'); if (!box) return;
+  if (x == null) { box.innerHTML = ''; return; }
+  const a = workStaff(focus, 0), b = workStaff(x, 0);
+  const rows = [...a.keys()].filter(p => b.has(p)).sort((p, q) => P[q][4] - P[p][4]);
+  box.innerHTML = `<div class="sec card" style="padding:12px"><h3>${esc(wname(focus))} 与 ${wlink(x)} 共用的人员（${rows.length} 人）</h3>
+    <ul class="wlist">${rows.slice(0, 60).map(p => `<li>${plink(p)} <span class="mute small">这边：${esc(roles(a.get(p)).join('/'))}；那边：${esc(roles(b.get(p)).join('/'))}</span></li>`).join('')}</ul>${rows.length > 60 ? '<p class="note">只列出作品最多的 60 人。</p>' : ''}</div>`;
+  box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+function renderUpcoming() {
+  const ups = W.map((w, j) => j).filter(j => isUp(j)).sort((a, b) => W[a][3] < W[b][3] ? -1 : 1);
+  const withP = ups.filter(j => W2.up[j] && Object.keys(W2.up[j].p).length).length;
+  $('upLede').textContent = `Bangumi 上已公布、上映日期在今天之后的作品共 ${ups.length} 部，其中 ${withP} 部已有足够信息（至少导演和制作公司）给出人员预测。点作品名可看完整的已公布人员、系列关系和每个职位的预测依据。`;
+  const top = (j, key) => { const p = W2.up[j]?.p[key]; return p && p.length && p[0][1] >= .3 ? `${plink(p[0][0])} <span class="mute small">${pct(p[0][1])}</span>` : ''; };
+  const ann = (j, key) => { const st = workStaff(j, gbit(key)); return [...st.keys()].slice(0, 2).map(p => plink(p)).join('、'); };
+  const cell = (j, key) => ann(j, key) || (top(j, key) ? `<span class="tag new" style="margin-right:4px">预测</span>${top(j, key)}` : '<span class="mute">—</span>');
+  $('upList').innerHTML = `<table><thead><tr><th>上映</th><th>作品</th><th>制作公司</th><th>导演</th><th>系列构成</th><th>人物设定</th><th>音乐</th></tr></thead><tbody>${ups.slice(0, 60).map(j => `<tr><td class="small">${W[j][3]}</td><td>${wlink(j)}</td><td class="small">${W[j][5].map(t => slink(t)).join(' / ') || '<span class="mute">未公布</span>'}</td><td class="small">${ann(j, 'dir') || '<span class="mute">未公布</span>'}</td><td class="small">${cell(j, 'comp')}</td><td class="small">${cell(j, 'cd')}</td><td class="small">${cell(j, 'music')}</td></tr>`).join('')}</tbody></table><p class="note" style="padding:0 6px">没有"预测"标记的名字是已公布的人员；只在模型给出 30% 以上时才显示预测。</p>`;
+}
+
 // ---------- load ----------
 (async () => {
-  let got = 0; const total = 12.2e6;
+  let got = 0; const total = 12.4e6;
   const tick = n => { got += n; $('load').textContent = `正在载入数据… ${(got / 1e6).toFixed(1)} / 约 ${(total / 1e6).toFixed(0)} MB`; };
   try {
-    [INS, S, P, W, PRED] = await Promise.all(['insights.json', 'studios.json', 'people.json', 'works.json', 'pred.json'].map(u => getJSON(u, tick)));
+    [INS, S, P, W, PRED, W2] = await Promise.all(['insights.json', 'studios.json', 'people.json', 'works.json', 'pred.json', 'works2.json'].map(u => getJSON(u, tick)));
     $('load').textContent = `数据截至 ${INS.meta.dump.replace('dump-', '')}（Bangumi 官方导出）`;
     init();
   } catch (e) { $('load').textContent = '数据载入失败：' + e.message; console.error(e); }
