@@ -28,6 +28,8 @@ for step in step1 step2 build_base kfsl_apply analyze_m export_m upcoming works2
 done
 
 # 3. checks, then copy the data files into the repo (page code is untouched)
-python3 check.py "$ROOT/site2" "$REPO"
+python3 "$REPO/pipeline/check.py" "$ROOT/site2" "$REPO"
+python3 "$REPO/pipeline/summary.py" "$REPO" "$ROOT/site2" > "$ROOT/summary.txt" || echo "(summary failed)" > "$ROOT/summary.txt"
+cat "$ROOT/summary.txt"
 for f in insights.json people.json works.json studios.json pred.json works2.json comp.json names_en.json; do cp "$ROOT/site2/$f" "$REPO/$f"; done
 echo "UPDATED $SG_DUMP"
