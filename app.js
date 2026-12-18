@@ -1,5 +1,5 @@
 {
-const TODAY = '2026-12-18', TBD = '9999-99';
+let TODAY = '2026-12-18'; const TBD = '9999-99';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt = n => n.toLocaleString('en-US');
@@ -853,6 +853,7 @@ function renderUpcoming() {
     [INS, S, P, W, PRED, W2, COMP] = await Promise.all(['insights.json', 'studios.json', 'people.json', 'works.json', 'pred.json', 'works2.json', 'comp.json'].map(u => getJSON(u, tick)));
     for (const r of COMP.extra) S.push(r);
     $('load').textContent = `${T("数据截至")} ${INS.meta.dump.replace('dump-', '')}${T("（Bangumi 官方导出）")}`;
+    if (INS.meta.built) TODAY = INS.meta.built;
     for (const r of W2.tbd || []) { r[3] = TBD; W.push(r); }
     if (LANG === 'en') try { NEN = await getJSON('names_en.json', () => {}); } catch (e) {}
     init();

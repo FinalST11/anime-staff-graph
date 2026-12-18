@@ -16,3 +16,10 @@
 Bangumi 和 KFSL 都由社区编辑，记录可能不完整或有误。"共同署名"表示两人出现在同一部作品（或同一集）的制作人员表中，不等于直接共事。班底、桥梁人物、人员流向是统计结果，概率是模型推断，回测准确度见页面"预测有多准"一节。
 
 非商业的个人项目。
+
+## Weekly data update
+
+`pipeline/run.sh` rebuilds every data file from the latest [Bangumi Archive](https://github.com/bangumi/Archive) dump:
+download + checksum → works/credits → re-apply the frozen KFSL ufotable credits (`pipeline/kfsl_delta.json`) →
+clustering, flows, prediction models and backtests → upcoming / date-TBA works → company relations → English names → team names → sanity checks → copy the JSON files into the repo root.
+It exits with code 3 when there is no new dump, and never touches the page code (`index.html`, `app.js`, `i18n.js`).
