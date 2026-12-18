@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const fmt = n => n.toLocaleString('zh-CN');
 const pct = x => Math.round(x * 100) + '%';
 const PLAT = {1:'TV',2:'OVA',3:'剧场版',5:'WEB'};
-const COLORS = ['#ff5c8a','#8fd3ff','#ffd166','#7ae582','#c792ea','#ff9f43','#4dd0e1','#f78fb3','#a3e635','#f472b6'];
+const COLORS = ['#D23A2A','#2B5EC2','#3E8E4F','#E08A1E','#7D4CB0','#1C8C8C','#8B5A2B','#D9578F','#8A8F2A','#56708A'];
 
 let W, P, S, PRED, INS, W2, G, pw, byBgm, sByBgm, wBySid, teamInfo = {};
 const last = { p: null, s: null, w: null }, crumbs = [];
@@ -68,7 +68,7 @@ function init() {
   const rf = $('rolef');
   rf.innerHTML += G.map((g, b) => `<option value="${1 << b}">${esc(g[1])}</option>`).join('');
   const m = INS.meta;
-  $('lede').textContent = `Bangumi 2000–2027 · ${fmt(m.nworks)} 部动画 · ${fmt(m.nstaff)} 名制作人员 · ${fmt(m.ncredits)} 条署名`;
+  $('lede').innerHTML = `Bangumi 2000–2027 年 <b>${fmt(m.nworks)}</b> 部动画，<b>${fmt(m.nstaff)}</b> 名制作人员，<b>${fmt(m.ncredits)}</b> 条署名`;
   renderStructure(); renderUpcoming(); renderStudios(); renderTeams(); renderEvals(); renderAbout(); renderWatch();
   if (!route()) setFocus(byBgm.get(12606) ?? 0, false);
 }
@@ -217,18 +217,18 @@ function render(sp) {
   let zk = 1;
   const zoom = d3.zoom().scaleExtent([.5, 5]).filter(e => e.type === 'wheel' ? (e.ctrlKey || e.metaKey) : e.type === 'touchstart' ? e.touches.length > 1 : !e.button).on('zoom', e => {
     root.attr('transform', e.transform); zk = e.transform.k;
-    ts.style('font-size', (12 / zk) + 'px').style('stroke-width', (3 / zk) + 'px');
+    ts.style('font-size', d => ((d.focal ? 18 : 12) / zk) + 'px').style('stroke-width', (3 / zk) + 'px');
     ns.attr('stroke-width', d => (d.focal ? 3 : 1.5) / zk);
     cull();
   });
   svg.call(zoom).on('dblclick.zoom', null);
   render.zoom = how => how === 'fit' ? svg.transition().duration(300).call(zoom.transform, d3.zoomIdentity) : svg.transition().duration(250).call(zoom.scaleBy, how === 'in' ? 1.5 : 1 / 1.5);
   const ls = gl.selectAll('line').data(links).join('line')
-    .attr('stroke', d => d.ego ? '#8fd3ff' : '#3a6690').attr('stroke-opacity', d => d.ego ? .55 : .35)
+    .attr('stroke', d => d.ego ? '#5E636A' : '#9AA0A6').attr('stroke-opacity', d => d.ego ? .45 : .3)
     .attr('stroke-width', d => d.ego ? 1 + 4 * d.n / maxN : 1).style('cursor', d => d.ego ? 'pointer' : 'default')
     .on('click', (e, d) => d.ego && sp.onEdge(typeof d.target === 'object' ? d.target.id : d.target));
   const ns = gn.selectAll('circle').data(nodes).join('circle')
-    .attr('r', r).attr('fill', d => sp.color(d.id)).attr('stroke', d => d.focal ? '#fff' : '#071d33').attr('stroke-width', d => d.focal ? 3 : 1.5)
+    .attr('r', r).attr('fill', d => sp.color(d.id)).attr('stroke', d => d.focal ? '#23262A' : '#fff').attr('stroke-width', d => d.focal ? 2.5 : 1.5)
     .style('cursor', 'pointer').attr('tabindex', 0).attr('role', 'button').attr('aria-label', d => sp.aria(d.id))
     .on('click', (e, d) => d.focal ? sp.onEdge(null) : sp.onNode(d.id))
     .on('keydown', (e, d) => { if (e.key === 'Enter' && !d.focal) sp.onNode(d.id); })
@@ -239,16 +239,18 @@ function render(sp) {
       .on('drag', (e, d) => { const [px, py] = d3.pointer(e.sourceEvent, root.node()); d.fx = cx + (px - cx) / kx; d.fy = cy + (py - cy) / ky; })
       .on('end', (e, d) => { if (!e.active) sim.alphaTarget(0); if (!d.focal) { d.fx = null; d.fy = null; } }));
   const ts = gt.selectAll('text').data(nodes).join('text')
-    .text(d => sp.label(d.id)).attr('text-anchor', 'middle').attr('dy', d => -r(d) - 4).style('font-weight', d => d.focal ? 700 : 400);
+    .text(d => sp.label(d.id)).attr('text-anchor', 'middle').attr('dy', d => -r(d) - 4).style('font-weight', d => d.focal ? 400 : 400).attr('class', d => d.focal ? 'fl' : null).style('font-size', d => d.focal ? '18px' : null);
   // label culling: show as many labels as fit without overlapping (focal / hovered first, then by rank)
   let hov = null, tickN = 0;
-  const lw = d => { let n = 0; for (const c of sp.label(d.id)) n += c.charCodeAt(0) > 255 ? 12 : 6.6; return n; };
+  const lw = d => { let n = 0; for (const c of sp.label(d.id)) n += c.charCodeAt(0) > 255 ? 12 : 6.6; return d.focal ? n * 1.5 : n; };
   function cull() {
     const placed = [], order = nodes.slice().sort((a, b) => (b.id === hov) - (a.id === hov) || (b.focal | 0) - (a.focal | 0) || a.rank - b.rank);
     const vis = new Set();
+    const T = d3.zoomTransform(el);
     for (const d of order) {
-      const x = X(d) * zk, y = (Y(d) - r(d) - 4) * zk, wd = lw(d), bx = [x - wd / 2 - 2, y - 13, x + wd / 2 + 2, y + 2];
-      if (d.focal || d.id === hov || !placed.some(p => bx[0] < p[2] && bx[2] > p[0] && bx[1] < p[3] && bx[3] > p[1])) { placed.push(bx); vis.add(d.id); }
+      const x = T.x + X(d) * zk, y = T.y + (Y(d) - r(d) - 4) * zk, wd = lw(d), bx = [x - wd / 2 - 2, y - 13, x + wd / 2 + 2, y + 2];
+      const inside = bx[0] >= 0 && bx[2] <= w && bx[1] >= 0;
+      if (d.focal || d.id === hov || (inside && !placed.some(p => bx[0] < p[2] && bx[2] > p[0] && bx[1] < p[3] && bx[3] > p[1]))) { placed.push(bx); vis.add(d.id); }
     }
     ts.style('display', d => vis.has(d.id) ? null : 'none');
   }
@@ -269,8 +271,8 @@ function render(sp) {
   for (const l of links) { const a = typeof l.source === 'object' ? l.source.id : l.source, b = typeof l.target === 'object' ? l.target.id : l.target; nb.get(a)?.add(b); nb.get(b)?.add(a); }
   function hl(id, set) {
     const S2 = set || (id == null ? null : nb.get(id)); if (id != null && !S2) return;
-    ns.attr('opacity', d => !S2 || S2.has(d.id) ? 1 : .12).attr('stroke', d => d.id === id ? '#ff5c8a' : d.focal ? '#fff' : '#071d33').attr('stroke-width', d => d.id === id ? 3 : d.focal ? 3 : 1.5);
-    ls.attr('stroke-opacity', l => { if (!S2) return l.ego ? .55 : .35; const a = l.source.id ?? l.source, b = l.target.id ?? l.target; return set ? (S2.has(a) && S2.has(b) ? .7 : .04) : (a === id || b === id) ? .9 : .04; });
+    ns.attr('opacity', d => !S2 || S2.has(d.id) ? 1 : .12).attr('stroke', d => d.id === id ? '#D23A2A' : d.focal ? '#23262A' : '#fff').attr('stroke-width', d => d.id === id ? 3 : d.focal ? 2.5 : 1.5);
+    ls.attr('stroke-opacity', l => { if (!S2) return l.ego ? .45 : .3; const a = l.source.id ?? l.source, b = l.target.id ?? l.target; return set ? (S2.has(a) && S2.has(b) ? .7 : .04) : (a === id || b === id) ? .9 : .04; });
     ts.attr('opacity', d => !S2 || S2.has(d.id) ? 1 : .15);
   }
   render.hl = hl;
@@ -290,8 +292,8 @@ function teamScale(teamOf, ids, focalId) {
   for (const id of ids) { const t = teamOf(id); if (t >= 0) tc.set(t, (tc.get(t) || 0) + 1); }
   const ft = teamOf(focalId); if (ft >= 0) tc.set(ft, (tc.get(ft) || 0) + 1000);
   const tops = [...tc.entries()].sort((a, b) => b[1] - a[1]).slice(0, COLORS.length).map(x => x[0]).filter(t => teamInfo[t]);
-  const col = t => { const k = tops.indexOf(t); return k >= 0 ? COLORS[k] : '#5b7a99'; };
-  const legend = tops.map(t => `<span class="chip" role="button" tabindex="0" data-col="${col(t)}"><span class="dot" style="background:${col(t)}"></span>${esc(teamName(t))} <span class="mute">${(tc.get(t) % 1000) + (t === ft ? 1 : 0)}</span></span>`).join('') + '<span class="chip" role="button" tabindex="0" data-col="#5b7a99"><span class="dot" style="background:#5b7a99"></span>其他</span>';
+  const col = t => { const k = tops.indexOf(t); return k >= 0 ? COLORS[k] : '#B9BDC1'; };
+  const legend = tops.map(t => `<span class="chip" role="button" tabindex="0" data-col="${col(t)}"><span class="dot" style="background:${col(t)}"></span>${esc(teamName(t))} <span class="mute">${(tc.get(t) % 1000) + (t === ft ? 1 : 0)}</span></span>`).join('') + '<span class="chip" role="button" tabindex="0" data-col="#B9BDC1"><span class="dot" style="background:#B9BDC1"></span>其他</span>';
   return { col, legend };
 }
 function draw() {
@@ -457,7 +459,7 @@ function careerHeat(i) {
   let html = `<div id="heat" style="grid-template-columns:6.5em repeat(${ys.length},minmax(9px,1fr));min-width:${110 + ys.length * 11}px">`;
   for (const b of order) {
     const k = rows.get(b); const tot = [...k.values()].reduce((a, c) => a + c, 0);
-    html += `<div class="mute" title="${tot} 部">${esc(G[b][1])}</div>` + ys.map(y => { const n = k.get(y) || 0; return `<div class="c" title="${y} ${esc(G[b][1])} ${n} 部" style="background:${n ? `rgba(143,211,255,${Math.min(1, .25 + n * .18)})` : '#0a2540'}"></div>`; }).join('');
+    html += `<div class="mute" title="${tot} 部">${esc(G[b][1])}</div>` + ys.map(y => { const n = k.get(y) || 0; return `<div class="c" title="${y} ${esc(G[b][1])} ${n} 部" style="background:${n ? `rgba(43,94,194,${Math.min(1, .22 + n * .18)})` : '#ECEEE9'}"></div>`; }).join('');
   }
   html += `<div></div><div class="mute" style="grid-column:span ${ys.length};display:flex;justify-content:space-between"><span>${y0}</span><span>${y1}</span></div></div>`;
   return html;
