@@ -89,7 +89,7 @@ $('q').addEventListener('input', () => {
     hits.slice(0, 12 - nw - ns).map(i => `<button data-p="${i}" role="option"><span>${esc(pfull(i))}</span><span class="mute small">${P[i][4]} 部 · ${esc(roles(P[i][7]).slice(0, 2).join('/'))}</span></button>`).join('') || '<div class="mute small" style="padding:12px">没有找到</div>';
   box.style.display = 'block';
 });
-$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('sug').querySelector('button'); if (b) b.click(); } });
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = $('sug').querySelector('button'); if (b) b.click(); } if (e.key === 'ArrowDown') { e.preventDefault(); $('sug').querySelector('button')?.focus(); } });
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-p]');
   if (b) { e.preventDefault(); setFocus(+b.dataset.p); $('sug').style.display = 'none'; $('q').value = ''; return; }
@@ -99,6 +99,12 @@ document.addEventListener('click', e => {
   if (wk) { e.preventDefault(); setWork(+wk.dataset.wk); $('sug').style.display = 'none'; $('q').value = ''; return; }
   const sw2 = e.target.closest('[data-sharedwork]');
   if (sw2) { showSharedWork(+sw2.dataset.sharedwork); return; }
+  const zb = e.target.closest('[data-zoom]');
+  if (zb) { const z = zb.dataset.zoom; if (z === 'full') toggleFull(); else render.zoom?.(z); return; }
+  const lc = e.target.closest('#teams [data-col]');
+  if (lc) { const on = !lc.classList.contains('on'); for (const c of document.querySelectorAll('#teams .chip.on')) c.classList.remove('on'); if (on) lc.classList.add('on'); render.team?.(on ? lc.dataset.col : null); return; }
+  const na = e.target.closest('#nav a, #home');
+  if (na) { e.preventDefault(); const id = na.getAttribute('href').slice(1); (id ? $(id) : document.body).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); return; }
   const mo = e.target.closest('[data-more]');
   if (mo) { const t = $(mo.dataset.more); const on = t.classList.toggle('all'); mo.textContent = on ? '收起' : '显示全部'; return; }
   const md = e.target.closest('[data-mode]');
@@ -122,6 +128,23 @@ function route() {
   return false;
 }
 addEventListener('hashchange', route);
+function reveal() { const t = innerWidth < 900 ? $('gbox') : $('main'), r = t.getBoundingClientRect(); if (innerWidth < 900 || r.top < -80 || r.top > innerHeight * .4) t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
+function toggleFull() { const g = $('gbox'); g.classList.toggle('full'); document.body.style.overflow = g.classList.contains('full') ? 'hidden' : ''; if (focus != null) draw(); }
+let rzT; addEventListener('resize', () => { clearTimeout(rzT); rzT = setTimeout(() => { if (focus != null) draw(); }, 200); });
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName);
+  if (e.key === '/' && !typing) { e.preventDefault(); $('q').focus(); return; }
+  if (e.key === 'Escape') { if ($('gbox').classList.contains('full')) toggleFull(); $('sug').style.display = 'none'; return; }
+  if ((e.key === 'f' || e.key === 'F') && !typing && !e.metaKey && !e.ctrlKey) { toggleFull(); return; }
+  if (!typing && (e.key === '+' || e.key === '=')) render.zoom?.('in');
+  if (!typing && e.key === '-') render.zoom?.('out');
+});
+// arrow keys move through search suggestions
+$('sug').addEventListener('keydown', e => {
+  const bs = [...$('sug').querySelectorAll('button')], k = bs.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') { e.preventDefault(); bs[Math.min(k + 1, bs.length - 1)]?.focus(); }
+  if (e.key === 'ArrowUp') { e.preventDefault(); k <= 0 ? $('q').focus() : bs[k - 1].focus(); }
+});
 
 const panel = () => mode === 's' ? renderStudio(focus) : mode === 'w' ? renderWork(focus) : renderSide(focus);
 function go(t, id) { t === 'p' ? setFocus(id) : t === 's' ? setStudio(id) : setWork(id); }
@@ -131,7 +154,7 @@ function switchMode(t) {
 }
 // breadcrumb trail + mode tabs
 function nav(t, id) {
-  last[t] = id;
+  last[t] = id; $('side').scrollTop = 0;
   const k = crumbs.findIndex(c => c.t === t && c.id === id); if (k >= 0) crumbs.splice(k, 1);
   crumbs.push({ t, id }); while (crumbs.length > 8) crumbs.shift();
   const nm = c => c.t === 'p' ? pname(c.id) : c.t === 's' ? sname(c.id) : wname(c.id);
@@ -143,7 +166,7 @@ function setFocus(i, push = true) {
   focus = i; mode = 'p'; $('sameep').disabled = false; nav('p', i);
   if (push) { history.replaceState(null, '', '#p-' + P[i][0]); track('p', P[i][0], '人物：' + pname(i)); }
   draw(); renderSide(i);
-  if (push && innerWidth < 900) $('gbox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (push) reveal();
 }
 
 function toggleWatch(i) {
@@ -190,7 +213,16 @@ function render(sp) {
   const links = sp.links.map(l => ({ ...l }));
   const R = Math.min(w, h) / 2 - 36, cx = w / 2, cy = h / 2, kx = Math.max(1, (w / 2 - 56) / R), ky = Math.max(1, (h / 2 - 30) / R);
   const X = d => cx + (d.x - cx) * kx, Y = d => cy + (d.y - cy) * ky;
-  const gl = svg.append('g'), gn = svg.append('g'), gt = svg.append('g');
+  const root = svg.append('g'), gl = root.append('g'), gn = root.append('g'), gt = root.append('g');
+  let zk = 1;
+  const zoom = d3.zoom().scaleExtent([.5, 5]).filter(e => e.type === 'wheel' ? (e.ctrlKey || e.metaKey) : e.type === 'touchstart' ? e.touches.length > 1 : !e.button).on('zoom', e => {
+    root.attr('transform', e.transform); zk = e.transform.k;
+    ts.style('font-size', (12 / zk) + 'px').style('stroke-width', (3 / zk) + 'px');
+    ns.attr('stroke-width', d => (d.focal ? 3 : 1.5) / zk);
+    cull();
+  });
+  svg.call(zoom).on('dblclick.zoom', null);
+  render.zoom = how => how === 'fit' ? svg.transition().duration(300).call(zoom.transform, d3.zoomIdentity) : svg.transition().duration(250).call(zoom.scaleBy, how === 'in' ? 1.5 : 1 / 1.5);
   const ls = gl.selectAll('line').data(links).join('line')
     .attr('stroke', d => d.ego ? '#8fd3ff' : '#3a6690').attr('stroke-opacity', d => d.ego ? .55 : .35)
     .attr('stroke-width', d => d.ego ? 1 + 4 * d.n / maxN : 1).style('cursor', d => d.ego ? 'pointer' : 'default')
@@ -201,14 +233,25 @@ function render(sp) {
     .on('click', (e, d) => d.focal ? sp.onEdge(null) : sp.onNode(d.id))
     .on('keydown', (e, d) => { if (e.key === 'Enter' && !d.focal) sp.onNode(d.id); })
     .on('mousemove', (e, d) => { const t = $('tip'); t.style.display = 'block'; t.style.left = Math.min(e.clientX + 14, innerWidth - 290) + 'px'; t.style.top = e.clientY + 14 + 'px'; t.innerHTML = sp.tip(d); })
-    .on('mouseenter', (e, d) => hl(d.id))
-    .on('mouseleave', () => { $('tip').style.display = 'none'; hl(null); })
+    .on('mouseenter', (e, d) => { hov = d.id; cull(); hl(d.id); })
+    .on('mouseleave', () => { $('tip').style.display = 'none'; hov = null; cull(); hl(null); })
     .call(d3.drag().on('start', (e, d) => { if (!e.active) sim.alphaTarget(.2).restart(); d.fx = d.x; d.fy = d.y; })
-      .on('drag', (e, d) => { const [px, py] = d3.pointer(e.sourceEvent, el); d.fx = cx + (px - cx) / kx; d.fy = cy + (py - cy) / ky; })
+      .on('drag', (e, d) => { const [px, py] = d3.pointer(e.sourceEvent, root.node()); d.fx = cx + (px - cx) / kx; d.fy = cy + (py - cy) / ky; })
       .on('end', (e, d) => { if (!e.active) sim.alphaTarget(0); if (!d.focal) { d.fx = null; d.fy = null; } }));
-  const labeled = new Set([sp.focal, ...sp.alters.slice(0, w < 600 ? 12 : 24).map(a => a[0])]);
-  const ts = gt.selectAll('text').data(nodes.filter(d => labeled.has(d.id))).join('text')
+  const ts = gt.selectAll('text').data(nodes).join('text')
     .text(d => sp.label(d.id)).attr('text-anchor', 'middle').attr('dy', d => -r(d) - 4).style('font-weight', d => d.focal ? 700 : 400);
+  // label culling: show as many labels as fit without overlapping (focal / hovered first, then by rank)
+  let hov = null, tickN = 0;
+  const lw = d => { let n = 0; for (const c of sp.label(d.id)) n += c.charCodeAt(0) > 255 ? 12 : 6.6; return n; };
+  function cull() {
+    const placed = [], order = nodes.slice().sort((a, b) => (b.id === hov) - (a.id === hov) || (b.focal | 0) - (a.focal | 0) || a.rank - b.rank);
+    const vis = new Set();
+    for (const d of order) {
+      const x = X(d) * zk, y = (Y(d) - r(d) - 4) * zk, wd = lw(d), bx = [x - wd / 2 - 2, y - 13, x + wd / 2 + 2, y + 2];
+      if (d.focal || d.id === hov || !placed.some(p => bx[0] < p[2] && bx[2] > p[0] && bx[1] < p[3] && bx[3] > p[1])) { placed.push(bx); vis.add(d.id); }
+    }
+    ts.style('display', d => vis.has(d.id) ? null : 'none');
+  }
   sim = d3.forceSimulation(nodes).alphaDecay(.045)
     .force('link', d3.forceLink(links).id(d => d.id).distance(60).strength(d => d.ego ? 0 : .03))
     .force('charge', d3.forceManyBody().strength(-220))
@@ -218,18 +261,22 @@ function render(sp) {
       for (const d of nodes) { d.x = Math.max(cx - (cx - 20) / kx, Math.min(cx + (cx - 20) / kx, d.x)); d.y = Math.max(cy - (cy - 24) / ky, Math.min(cy + (cy - 12) / ky, d.y)); }
       ls.attr('x1', d => X(d.source)).attr('y1', d => Y(d.source)).attr('x2', d => X(d.target)).attr('y2', d => Y(d.target));
       ns.attr('cx', X).attr('cy', Y); ts.attr('x', X).attr('y', Y);
-    });
+      if (++tickN % 8 === 0) cull();
+    }).on('end', cull);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { sim.stop(); for (let k = 0; k < 300; k++) sim.tick(); sim.on('tick')(); }
   // neighbour highlight (hover a node, or a name in the side panel)
   const nb = new Map(nodes.map(d => [d.id, new Set([d.id])]));
   for (const l of links) { const a = typeof l.source === 'object' ? l.source.id : l.source, b = typeof l.target === 'object' ? l.target.id : l.target; nb.get(a)?.add(b); nb.get(b)?.add(a); }
-  function hl(id) {
-    const S2 = id == null ? null : nb.get(id); if (id != null && !S2) return;
+  function hl(id, set) {
+    const S2 = set || (id == null ? null : nb.get(id)); if (id != null && !S2) return;
     ns.attr('opacity', d => !S2 || S2.has(d.id) ? 1 : .12).attr('stroke', d => d.id === id ? '#ff5c8a' : d.focal ? '#fff' : '#071d33').attr('stroke-width', d => d.id === id ? 3 : d.focal ? 3 : 1.5);
-    ls.attr('stroke-opacity', l => { if (!S2) return l.ego ? .55 : .35; const a = l.source.id ?? l.source, b = l.target.id ?? l.target; return (a === id || b === id) ? .9 : .04; });
+    ls.attr('stroke-opacity', l => { if (!S2) return l.ego ? .55 : .35; const a = l.source.id ?? l.source, b = l.target.id ?? l.target; return set ? (S2.has(a) && S2.has(b) ? .7 : .04) : (a === id || b === id) ? .9 : .04; });
     ts.attr('opacity', d => !S2 || S2.has(d.id) ? 1 : .15);
   }
   render.hl = hl;
+  // legend chips: click to highlight one team
+  render.team = col => { if (col == null) return hl(null); hl(-1, new Set(nodes.filter(d => sp.color(d.id) === col || d.focal).map(d => d.id))); };
+  cull();
 }
 // hovering a name in the side panel highlights the same node in the graph
 document.addEventListener('mouseover', e => {
@@ -244,7 +291,7 @@ function teamScale(teamOf, ids, focalId) {
   const ft = teamOf(focalId); if (ft >= 0) tc.set(ft, (tc.get(ft) || 0) + 1000);
   const tops = [...tc.entries()].sort((a, b) => b[1] - a[1]).slice(0, COLORS.length).map(x => x[0]).filter(t => teamInfo[t]);
   const col = t => { const k = tops.indexOf(t); return k >= 0 ? COLORS[k] : '#5b7a99'; };
-  const legend = tops.map(t => `<span class="chip"><span class="dot" style="background:${col(t)}"></span>${esc(teamName(t))} <span class="mute">${(tc.get(t) % 1000) + (t === ft ? 1 : 0)}</span></span>`).join('') + '<span class="chip"><span class="dot" style="background:#5b7a99"></span>其他</span>';
+  const legend = tops.map(t => `<span class="chip" role="button" tabindex="0" data-col="${col(t)}"><span class="dot" style="background:${col(t)}"></span>${esc(teamName(t))} <span class="mute">${(tc.get(t) % 1000) + (t === ft ? 1 : 0)}</span></span>`).join('') + '<span class="chip" role="button" tabindex="0" data-col="#5b7a99"><span class="dot" style="background:#5b7a99"></span>其他</span>';
   return { col, legend };
 }
 function draw() {
@@ -345,7 +392,7 @@ function setStudio(s, push = true) {
   mode = 's'; focus = s; $('sameep').disabled = true; nav('s', s);
   if (push) { history.replaceState(null, '', '#s-' + S[s][0]); track('s', S[s][0], '公司：' + sname(s)); }
   draw(); renderStudio(s);
-  if (push && innerWidth < 900) $('gbox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (push) reveal();
 }
 function renderStudio(s) {
   const E = draw.E, works = sw[s].slice().sort((a, b) => W[a][3] < W[b][3] ? 1 : -1);
@@ -588,7 +635,7 @@ function setWork(j, push = true) {
   mode = 'w'; focus = j; $('sameep').disabled = true; nav('w', j);
   if (push) { history.replaceState(null, '', '#w-' + W[j][0]); track('w', W[j][0], '作品：' + wname(j)); }
   draw(); renderWork(j);
-  if (push && innerWidth < 900) $('gbox').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (push) reveal();
 }
 function renderWork(j) {
   const w = W[j], E = draw.E, staff = workStaff(j, 0), up = isUp(j), k = kf(j);

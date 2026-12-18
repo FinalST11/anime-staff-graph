@@ -26,39 +26,51 @@ h1,h2,h3{line-height:1.1;margin:0;font-weight:700}
 <body>
 
 <style>
-header{padding:28px 0 18px}
-header h1{font-size:clamp(32px,5vw,52px);font-weight:300;letter-spacing:-.01em}
-header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
-#search{position:relative;margin-top:18px;max-width:560px}
-#q{width:100%;min-height:48px;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 14px}
-#sug{position:absolute;left:0;right:0;top:52px;background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:20;display:none;max-height:360px;overflow:auto}
+#bar{position:sticky;top:0;z-index:40;background:rgba(10,37,64,.94);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+#bar .wrap{display:flex;align-items:center;gap:14px 20px;min-height:64px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+#bar h1{font-size:19px;font-weight:600;white-space:nowrap}#bar h1 a{color:var(--ink);text-decoration:none}
+#nav{display:flex;gap:2px;overflow-x:auto;margin-left:auto}#nav a{font-size:14px;color:var(--mute);text-decoration:none;padding:8px 10px;border-radius:8px;white-space:nowrap}#nav a:hover{color:var(--ink);background:var(--panel)}
+#sub{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mute);padding-top:10px;padding-bottom:10px}
+#sub #load{margin:0}
+@media(max-width:900px){#bar{position:static}#nav{margin-left:0;width:100%}}
+#search{position:relative;flex:1 1 320px;max-width:520px}
+#q{width:100%;min-height:44px;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 14px}
+#sug{position:absolute;left:0;right:0;top:50px;background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:20;display:none;max-height:360px;overflow:auto}
 #sug button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 14px;min-height:44px;cursor:pointer}
 #sug button:hover,#sug button:focus{background:#16406b}
 #load{margin-top:12px;font-size:13px;color:var(--sky)}
 </style>
-<header class="wrap">
-  <h1>动画制作人员关系图</h1>
-  <p id="lede"></p>
+<header id="bar"><div class="wrap">
+  <h1><a href="#" id="home">动画制作人员关系图</a></h1>
   <div id="search"><input id="q" type="search" placeholder="搜索人物、公司或作品，如 中山龙、ufotable、葬送的芙莉莲" autocomplete="off" aria-label="搜索人物、公司或作品"><div id="sug" role="listbox"></div></div>
-  <div id="load">正在载入数据…</div>
-</header>
+  <nav id="nav" aria-label="页面导航"><a href="#main">图谱</a><a href="#sec-up">即将上映</a><a href="#sec-flow">行业结构</a><a href="#sec-studio">公司</a><a href="#sec-team">班底</a><a href="#sec-ev">准确度</a></nav>
+</div></header>
+<div class="wrap" id="sub"><span id="lede"></span><span id="load">正在载入数据…</span></div>
 
 <style>
-#main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:start}
-@media(max-width:900px){#main{grid-template-columns:minmax(0,1fr)}}
+#main{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(340px,1fr);gap:14px;align-items:stretch;height:calc(100vh - 128px);min-height:600px;scroll-margin-top:76px}
+#gbox{display:flex;flex-direction:column}
+#stage{position:relative;flex:1;min-height:0}
+#side{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+@media(max-width:900px){#main{grid-template-columns:minmax(0,1fr);height:auto}#stage{flex:none;height:440px}#side{overflow:visible}}
 #gbox{background:#071d33;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-#ctl{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-bottom:1px solid var(--line);align-items:center}
-#ctl select{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;font-size:16px}
+#ctl{display:flex;flex-wrap:wrap;gap:6px 12px;padding:8px 10px;border-bottom:1px solid var(--line);align-items:center}
+#ctl select{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:0 8px;font-size:14px}
 #ctl label{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
-#svg{display:block;width:100%;height:540px;touch-action:none}
-@media(max-width:600px){#svg{height:420px}}
+#svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab}@media(pointer:coarse){#svg{touch-action:pan-y}}#svg:active{cursor:grabbing}
+#zoombar{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px}
+#zoombar button{width:36px;height:36px;border-radius:8px;border:1px solid var(--line);background:rgba(15,48,84,.9);color:var(--ink);cursor:pointer;font-size:17px;line-height:1;display:grid;place-items:center}
+#zoombar button:hover{border-color:var(--sky)}
+#gbox.full{position:fixed;inset:0;z-index:60;border-radius:0}
+#teams .chip{cursor:pointer}#teams .chip.on{border-color:var(--ink);background:#16406b}
 #svg text{font-size:12px;fill:var(--ink);paint-order:stroke;stroke:#071d33;stroke-width:3px;pointer-events:none}
-#teams{display:flex;flex-wrap:wrap;gap:6px;padding:10px}
+#teams{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;border-top:1px solid var(--line);max-height:92px;overflow-y:auto}
 #gbox>.note{border-top:1px solid var(--line);padding-top:10px!important;margin:0}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:none;cursor:pointer;min-height:32px}
 .dot{width:10px;height:10px;border-radius:50%;flex:none}
 #tip{position:fixed;pointer-events:none;background:#04172a;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;display:none;z-index:30;max-width:280px}
 #side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+#side h2{font-size:26px!important}
 #side h2{font-size:30px}
 .facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
 .facts div{border-top:2px solid var(--line);padding-top:6px}
@@ -79,7 +91,8 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
 .morebtn{margin:10px 0 0;font:inherit;font-size:14px;background:none;color:var(--sky);border:1px solid var(--line);border-radius:999px;padding:6px 16px;min-height:40px;cursor:pointer}
 #gnote,#flowLede,#studioLede,#teamLede,#upLede,#bridgeNote{display:none}
 #modes{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:10px 10px 0}
-#modes button{font:inherit;font-size:15px;background:none;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:6px 16px;min-height:40px;cursor:pointer}
+#modes .sep{flex:1}
+#modes button{font:inherit;font-size:14px;background:none;color:var(--mute);border:1px solid var(--line);border-radius:999px;padding:4px 14px;min-height:36px;cursor:pointer}
 #modes button.on{background:var(--sky);color:#0a2540;border-color:var(--sky);font-weight:600}
 #crumbs{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 10px 0}
 #crumbs:empty{display:none}
@@ -96,9 +109,9 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
       <label>时间 <select id="range"><option value="2000-2027">全部 2000–2027</option><option value="2017-2027" selected>近十年 2017–2027</option><option value="2022-2027">近五年 2022–2027</option></select></label>
       <label>对方职位 <select id="rolef"><option value="0">全部</option></select></label>
       <label>人数 <select id="topn"><option>20</option><option selected>35</option><option>60</option></select></label>
-      <label style="min-height:44px"><input type="checkbox" id="sameep" style="width:20px;height:20px;accent-color:var(--pink)"> 只算同一集（有逐集数据的作品）</label>
+      <label title="只在有逐集数据的作品上生效"><input type="checkbox" id="sameep" style="width:18px;height:18px;accent-color:var(--pink)"> 只算同一集</label>
     </div>
-    <svg id="svg" role="img" aria-label="合作关系图"></svg>
+    <div id="stage"><svg id="svg" role="img" aria-label="合作关系图"></svg><div id="zoombar"><button data-zoom="in" aria-label="放大" title="放大">+</button><button data-zoom="out" aria-label="缩小" title="缩小">−</button><button data-zoom="fit" aria-label="复位" title="复位（Ctrl/⌘ + 滚轮缩放）">⤢</button><button data-zoom="full" aria-label="全屏" title="全屏 (F)">⛶</button></div></div>
     <p class="note" id="gnote" style="padding:0 10px"></p>
     <div id="teams" style="padding-top:0"></div>
   </div>
@@ -107,7 +120,7 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
 <div id="tip"></div>
 
 <style>
-.band{padding:40px 0 8px}
+.band{padding:40px 0 8px;scroll-margin-top:72px}
 .band h2{font-size:clamp(26px,3.5vw,36px);font-weight:300;margin-bottom:6px}
 .band>p,.band .wrap>p{color:var(--mute);max-width:72ch;margin:0 0 16px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
@@ -121,7 +134,7 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
   <div class="grid" id="watch"></div>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" id="sec-up"><div class="wrap">
   <h2>即将上映的作品</h2>
   <p id="upLede"></p>
   <div class="lim card tbl" id="upList" style="padding:8px"></div>
@@ -131,7 +144,7 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
   <button class="morebtn" data-more="tbdList">显示全部</button>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" id="sec-flow"><div class="wrap">
   <h2 id="flowTitle">行业结构</h2>
   <p id="flowLede"></p>
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr))">
@@ -146,21 +159,21 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
 #studioList th,#studioList td{text-align:start;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
 #studioList th{font-size:13px;color:var(--mute);font-weight:400}
 </style>
-<section class="band"><div class="wrap">
+<section class="band" id="sec-studio"><div class="wrap">
   <h2>公司</h2>
   <p id="studioLede"></p>
   <div class="lim card scroll" id="studioList"></div>
   <button class="morebtn" data-more="studioList">显示全部</button>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" id="sec-team"><div class="wrap">
   <h2>班底</h2>
   <p id="teamLede"></p>
   <div class="lim grid" id="teamList"></div>
   <button class="morebtn" data-more="teamList">显示全部</button>
 </div></section>
 
-<section class="band"><div class="wrap">
+<section class="band" id="sec-ev"><div class="wrap">
   <h2>预测有多准</h2>
   <div class="grid" id="evals"></div>
 </div></section>
@@ -168,7 +181,7 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
 <footer class="wrap mute small" id="about" style="padding:32px 0 40px"></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <script data-goatcounter="https://animestaff.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>
