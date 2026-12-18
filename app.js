@@ -108,7 +108,7 @@ addEventListener('hashchange', route);
 
 function setFocus(i, push = true) {
   focus = i; mode = 'p'; $('sameep').disabled = false;
-  if (push) history.replaceState(null, '', '#p-' + P[i][0]);
+  if (push) { history.replaceState(null, '', '#p-' + P[i][0]); track('p', P[i][0], '人物：' + pname(i)); }
   draw(); renderSide(i);
   if (push && innerWidth < 900) $('gbox').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -286,9 +286,13 @@ function primary(ya, yb) {
   }
   return primCache[key] = out;
 }
+// page-view tracking for person / company views (only active where GoatCounter is loaded, i.e. the GitHub site)
+function track(kind, id, title) {
+  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: location.pathname + '#' + kind + '-' + id, title, event: false }); } catch (e) {}
+}
 function setStudio(s, push = true) {
   mode = 's'; focus = s; $('sameep').disabled = true;
-  if (push) history.replaceState(null, '', '#s-' + S[s][0]);
+  if (push) { history.replaceState(null, '', '#s-' + S[s][0]); track('s', S[s][0], '公司：' + sname(s)); }
   draw(); renderStudio(s);
   if (push && innerWidth < 900) $('gbox').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
