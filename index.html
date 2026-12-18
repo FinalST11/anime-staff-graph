@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>动画制作人员关系图</title>
+<meta name="claude:search" content="An interactive explorer of Japanese and Chinese anime production staff built from the Bangumi wiki data dump, with ufotable works supplemented by per-episode credits from KeyFrame Staff List. Search a director, animator or writer to see a force-directed network of who they share credits with, their career timeline by role, core teams found by community detection, studio talent flows, and backtested predictions of future collaborators and studios. Dark navy map-like look; similar to a staff credit graph or sakuga staff tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a2540;--panel:#0f3054;--line:#1f4a75;--ink:#f3f8fc;--mute:#a9c3da;--sky:#8fd3ff;--pink:#ff5c8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC","Noto Sans JP",sans-serif;overflow-x:clip}
+a{color:var(--sky)}button,input,select{font:inherit;color:inherit}
+h1,h2,h3{line-height:1.1;margin:0;font-weight:700}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.scroll{overflow-x:auto}
+.mute{color:var(--mute)}.small{font-size:13px}
+.btn{background:transparent;border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+.btn:hover{border-color:var(--sky)}.btn.on{background:var(--pink);border-color:var(--pink);color:#fff}
+:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:28px 0 18px}
+header h1{font-size:clamp(32px,5vw,52px);font-weight:300;letter-spacing:-.01em}
+header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
+#search{position:relative;margin-top:18px;max-width:560px}
+#q{width:100%;min-height:48px;font-size:16px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 14px}
+#sug{position:absolute;left:0;right:0;top:52px;background:var(--panel);border:1px solid var(--line);border-radius:10px;z-index:20;display:none;max-height:360px;overflow:auto}
+#sug button{display:flex;justify-content:space-between;gap:12px;width:100%;text-align:start;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 14px;min-height:44px;cursor:pointer}
+#sug button:hover,#sug button:focus{background:#16406b}
+#load{margin-top:12px;font-size:13px;color:var(--sky)}
+</style>
+<header class="wrap">
+  <h1>动画制作人员关系图</h1>
+  <p id="lede">把 Bangumi 上 2000–2027 年动画条目的制作人员表连成一张网：谁和谁经常同署名，属于哪个班底，在哪些公司之间流动，以及接下来可能和谁再次合作。</p>
+  <div id="search"><input id="q" type="search" placeholder="搜索制作人员：中文名或日文名，如 中山龙、吉田玲子" autocomplete="off" aria-label="搜索制作人员"><div id="sug" role="listbox"></div></div>
+  <div id="load">正在载入数据…</div>
+</header>
+
+<style>
+#main{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:16px;align-items:start}
+@media(max-width:900px){#main{grid-template-columns:minmax(0,1fr)}}
+#gbox{background:#071d33;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+#ctl{display:flex;flex-wrap:wrap;gap:8px;padding:10px;border-bottom:1px solid var(--line);align-items:center}
+#ctl select{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 10px;font-size:16px}
+#ctl label{font-size:13px;color:var(--mute);display:flex;align-items:center;gap:6px}
+#svg{display:block;width:100%;height:540px;touch-action:none}
+@media(max-width:600px){#svg{height:420px}}
+#svg text{font-size:12px;fill:var(--ink);paint-order:stroke;stroke:#071d33;stroke-width:3px;pointer-events:none}
+#teams{display:flex;flex-wrap:wrap;gap:6px;padding:10px}
+#gbox>.note{border-top:1px solid var(--line);padding-top:10px!important;margin:0}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;border:1px solid var(--line);border-radius:999px;padding:4px 10px;background:none;cursor:pointer;min-height:32px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+#tip{position:fixed;pointer-events:none;background:#04172a;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;display:none;z-index:30;max-width:280px}
+#side{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+#side h2{font-size:30px}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.facts div{border-top:2px solid var(--line);padding-top:6px}
+.facts b{display:block;font-size:24px;font-weight:600}
+.facts span{font-size:13px;color:var(--mute)}
+.sec{margin-top:18px}.sec h3{font-size:17px;margin-bottom:8px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.bar{height:8px;background:var(--sky);border-radius:4px}
+.barbox{background:#0a2540;border-radius:4px;height:8px;margin-top:4px}
+.lnk{background:none;border:0;padding:0;color:var(--sky);cursor:pointer;text-align:start;text-decoration:underline;text-underline-offset:3px}
+.wlist{font-size:14px;margin:6px 0 0;padding-left:18px}
+.tag{display:inline-block;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;margin:2px 4px 2px 0;color:var(--mute)}
+.new{border-color:var(--pink);color:var(--pink)}
+#heat{display:grid;gap:2px;font-size:12px}
+#heat .c{height:14px;border-radius:2px}
+.note{font-size:13px;color:var(--mute);margin-top:6px}
+</style>
+<section class="wrap" id="main">
+  <div id="gbox">
+    <div id="ctl">
+      <label>时间 <select id="range"><option value="2000-2027">全部 2000–2027</option><option value="2017-2027" selected>近十年 2017–2027</option><option value="2022-2027">近五年 2022–2027</option></select></label>
+      <label>对方职位 <select id="rolef"><option value="0">全部</option></select></label>
+      <label>人数 <select id="topn"><option>20</option><option selected>35</option><option>60</option></select></label>
+      <label style="min-height:44px"><input type="checkbox" id="sameep" style="width:20px;height:20px;accent-color:var(--pink)"> 只算同一集（有逐集数据的作品）</label>
+    </div>
+    <svg id="svg" role="img" aria-label="合作关系图"></svg>
+    <p class="note" style="padding:0 10px">越靠近中心，共同署名的作品越多；线越粗，作品越多。点圆点切换人物，点连线看共同作品。颜色是班底：</p>
+    <div id="teams" style="padding-top:0"></div>
+  </div>
+  <aside id="side" aria-live="polite"><p class="mute">选择一位制作人员。</p></aside>
+</section>
+<div id="tip"></div>
+
+<style>
+.band{padding:40px 0 8px}
+.band h2{font-size:clamp(26px,3.5vw,36px);font-weight:300;margin-bottom:6px}
+.band>p,.band .wrap>p{color:var(--mute);max-width:72ch;margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h3{font-size:17px;margin-bottom:6px}
+.big{font-size:40px;font-weight:300;color:var(--pink);line-height:1}
+</style>
+<section class="band"><div class="wrap">
+  <h2>我的关注</h2>
+  <p>在右侧人物卡片上点"关注"，这里会汇总他们最近和已公布的作品、最可能再合作的人与下一部作品的公司。关注列表只保存在这个浏览器里。</p>
+  <div class="grid" id="watch"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2 id="flowTitle">行业结构</h2>
+  <p id="flowLede"></p>
+  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr))">
+    <div class="card"><h3>人员流向（2014–2018 → 2021–2025 的主要公司）</h3><div id="flows"></div><p class="note">主要公司：该时期至少 3 部、且过半作品出自同一公司。部分流向是改名或分社（如 A-1 Pictures → CloverWorks），不等于跳槽。</p></div>
+    <div class="card"><h3>留任率：前一时期的主要人员中，后一时期仍以该公司为主的比例</h3><div id="ret"></div></div>
+    <div class="card"><h3>跨班底的"桥梁"人物</h3><p class="note" style="margin-top:0">合作强度排前 10%、且合作对象最分散的人。参与系数越接近 1，合作越均匀地分布在不同的群。</p><div id="bridges"></div><p class="note" id="bridgeNote"></p></div>
+    <div class="card"><h3>合作对象最多的人（2017–2026）</h3><p class="note" style="margin-top:0">至少共同署名 2 部作品的不同人数（只算近十年至少 3 部作品的人）。</p><div id="hubs"></div></div>
+  </div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>班底</h2>
+  <p id="teamLede"></p>
+  <div class="grid" id="teamList"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+  <h2>预测有多准</h2>
+  <p>所有预测都先用过去的数据做过回测：用截至某年的数据预测之后两到三年，再和实际署名对比。下面是回测结果，模型说"30%"时，实际大约也是 30%，才算可信。</p>
+  <div class="grid" id="evals"></div>
+</div></section>
+
+<section class="band" style="padding-bottom:48px"><div class="wrap">
+  <h2>数据说明</h2>
+  <div class="card small" id="about" style="line-height:1.7"></div>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
