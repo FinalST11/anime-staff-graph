@@ -126,6 +126,9 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
   <p id="upLede"></p>
   <div class="lim card tbl" id="upList" style="padding:8px"></div>
   <button class="morebtn" data-more="upList">显示全部</button>
+  <h3 style="margin:28px 0 10px;font-size:20px;font-weight:400">未定档 <span class="mute small">已公布、未定上映日期</span></h3>
+  <div class="card tbl lim" id="tbdList" style="padding:8px"></div>
+  <button class="morebtn" data-more="tbdList">显示全部</button>
 </div></section>
 
 <section class="band"><div class="wrap">
@@ -165,7 +168,7 @@ header p{margin:10px 0 0;max-width:70ch;color:var(--mute)}
 <footer class="wrap mute small" id="about" style="padding:32px 0 40px"></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 <script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 <script data-goatcounter="https://animestaff.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </body>

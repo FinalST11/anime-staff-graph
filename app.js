@@ -58,7 +58,7 @@ function init() {
   byBgm = new Map(P.map((p, i) => [p[0], i]));
   pw = P.map(() => []);
   W.forEach((w, j) => { const f = w[6]; for (let k = 0; k < f.length; k += 2) pw[f[k]].push([j, f[k + 1]]); });
-  sw = S.map(() => []); W.forEach((w, j) => { for (const t of w[5]) sw[t].push(j); });
+  sw = S.map(() => []); W.forEach((w, j) => { if (w[3] !== '未定档') for (const t of w[5]) sw[t].push(j); });
   sByBgm = new Map(S.map((x, i) => [x[0], i]));
   wBySid = new Map(W.map((w, j) => [w[0], j]));
   for (const c of INS.comms) {
@@ -85,7 +85,7 @@ $('q').addEventListener('input', () => {
   const wh = []; for (let j = 0; j < W.length && wh.length < 300; j++) if (W[j][1].toLowerCase().includes(q) || W[j][2].toLowerCase().includes(q)) wh.push(j);
   wh.sort((a, b) => W[b][7] - W[a][7]);
   const nw = Math.min(4, wh.length), ns = Math.min(3, sh.length);
-  box.innerHTML = wh.slice(0, nw).map(j => `<button data-wk="${j}" role="option"><span>${esc(wname(j))} <span class="tag" style="border-color:var(--sky);color:var(--sky)">作品</span></span><span class="mute small">${W[j][3].slice(0, 4)} · ${esc(PLAT[W[j][4]] || '')}${W[j][5].length ? ' · ' + esc(sname(W[j][5][0])) : ''}</span></button>`).join('') + sh.slice(0, ns).map(i => `<button data-s="${i}" role="option"><span>${esc(sfull(i))} <span class="tag new">公司</span></span><span class="mute small">${sw[i].length} 部作品</span></button>`).join('') +
+  box.innerHTML = wh.slice(0, nw).map(j => `<button data-wk="${j}" role="option"><span>${esc(wname(j))} <span class="tag" style="border-color:var(--sky);color:var(--sky)">作品</span></span><span class="mute small">${[W[j][3].slice(0, 4), PLAT[W[j][4]], W[j][5].length ? sname(W[j][5][0]) : ''].filter(Boolean).map(esc).join(' · ')}</span></button>`).join('') + sh.slice(0, ns).map(i => `<button data-s="${i}" role="option"><span>${esc(sfull(i))} <span class="tag new">公司</span></span><span class="mute small">${sw[i].length} 部作品</span></button>`).join('') +
     hits.slice(0, 12 - nw - ns).map(i => `<button data-p="${i}" role="option"><span>${esc(pfull(i))}</span><span class="mute small">${P[i][4]} 部 · ${esc(roles(P[i][7]).slice(0, 2).join('/'))}</span></button>`).join('') || '<div class="mute small" style="padding:12px">没有找到</div>';
   box.style.display = 'block';
 });
@@ -380,7 +380,7 @@ function renderStudio(s) {
     <p class="small" style="margin:4px 0">前一时期以它为主、后一时期仍活跃的 ${stay + nout} 人中，${stay} 人留下${stay + nout ? `（${pct(stay / (stay + nout))}）` : ''}，${nout} 人转为以别家为主；另有 ${ninn} 人从别家转来。</p>
     ${nout ? `<p class="small" style="margin:10px 0 2px"><b>流出到</b></p>${fl(out)}` : ''}${ninn ? `<p class="small" style="margin:10px 0 2px"><b>从哪里流入</b></p>${fl(inn)}` : ''}</div>`;
   // partners
-  if (E.alters.length) h += `<div class="sec"><h3>共用人员最多的公司（${E.ya}–${E.yb}）</h3>${E.alters.slice(0, 8).map(([t, o]) => `<div class="row"><div>${slink(t)}</div><button class="lnk small" data-sharedstaff="${t}">${o.n} 人</button></div>`).join('')}<p class="note">点人数可看是哪些人；也可以点图里的连线。</p></div>`;
+  if (E.alters.length) h += `<div class="sec"><h3>共用人员最多的公司（${E.ya}–${E.yb}）</h3>${E.alters.slice(0, 8).map(([t, o]) => `<div class="row"><div>${slink(t)}</div><button class="lnk small" data-sharedstaff="${t}">${o.n} 人</button></div>`).join('')}</div>`;
   h += `<div id="shared"></div>`;
   const up = works.filter(j => W[j][3] > TODAY).reverse(), recent = works.filter(j => W[j][3] <= TODAY).slice(0, 10);
   const li = j => `<li>${wlink(j)} <span class="mute">${W[j][3].slice(0, 7)} · ${esc(PLAT[W[j][4]] || '')}</span>${kf(j) ? ' ' + kbadge : ''}</li>`;
@@ -437,7 +437,7 @@ function renderSide(i) {
   if (upcoming.length) h += `<div class="sec"><h3>已公布的未来作品</h3><ul class="wlist">${wl(upcoming)}</ul></div>`;
   h += `<div class="sec"><h3>最近作品</h3><ul class="wlist">${wl(recent)}</ul></div>`;
   if (stop.length) h += `<div class="sec"><h3>常合作的制作公司</h3>${stop.map(([s, n]) => `<div class="row"><div>${slink(s)}<div class="barbox"><div class="bar" style="width:${n / stop[0][1] * 100}%"></div></div></div><span>${n} 部</span></div>`).join('')}</div>`;
-  if (E && E.alters.length) h += `<div class="sec"><h3>共同署名最多（${E.ya}–${E.yb}）</h3>${E.alters.slice(0, 8).map(([q, o]) => `<div class="row"><div>${plink(q)} <span class="mute small">${esc(roles(P[q][7]).slice(0, 2).join('/'))}</span></div><button class="lnk small" data-shared="${q}">${o.n} 部 · 最近 ${o.last}</button></div>`).join('')}<p class="note">点次数可看共同作品；也可以点图里的连线。</p></div>`;
+  if (E && E.alters.length) h += `<div class="sec"><h3>共同署名最多（${E.ya}–${E.yb}）</h3>${E.alters.slice(0, 8).map(([q, o]) => `<div class="row"><div>${plink(q)} <span class="mute small">${esc(roles(P[q][7]).slice(0, 2).join('/'))}</span></div><button class="lnk small" data-shared="${q}">${o.n} 部 · 最近 ${o.last}</button></div>`).join('')}</div>`;
   h += `<div id="shared"></div>`;
   h += predHTML(i, pr);
   $('side').innerHTML = h;
@@ -536,7 +536,7 @@ function renderEvals() {
   <div class="card"><h3>下一部作品的公司</h3><div class="big">${pct(sev.top1)}</div><div class="small mute">排第一的公司命中率（前三名 ${pct(sev.top3)}）</div></div>
   ${INS.meta.prog_eval.map(e => `<div class="card"><h3>${esc(e.label)}</h3><div class="big">${pct(e.base)}</div><div class="small mute">三年内晋升的基准率</div></div>`).join('')}
   <div class="card" style="grid-column:1/-1"><h3>未上映作品的人员预测</h3>
-    <div class="tbl"><table><thead><tr><th>职位</th><th>测试作品</th><th>概率最高者命中</th><th>实际担任者落在前三名的比例</th><th>模型给 ≥80% 时实际命中</th></tr></thead><tbody>${Object.values(W2.ev).map(e => { const hi = e.calib.find(c => c[0] >= .8); return `<tr><td>${esc(e.label)}</td><td>${e.works}</td><td>${pct(e.top1)}</td><td>${pct(e.rec3)}</td><td>${hi && hi[2] >= 10 ? `${pct(hi[4])} <span class="mute small">(${hi[2]})</span>` : '<span class="mute">样本太少</span>'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+    <div class="tbl"><table><thead><tr><th>职位</th><th>测试作品</th><th>概率最高者命中</th><th>实际担任者落在前三名的比例</th><th>模型给 ≥80% 时实际命中</th><th>只知道公司时 ≥80% 命中</th></tr></thead><tbody>${Object.entries(W2.ev).map(([key, e]) => { const hi = e.calib.find(c => c[0] >= .8), h0 = W2.ev0?.[key]?.calib.find(c => c[0] >= .8); return `<tr><td>${esc(e.label)}</td><td>${e.works}</td><td>${pct(e.top1)}</td><td>${pct(e.rec3)}</td><td>${hi && hi[2] >= 10 ? `${pct(hi[4])} <span class="mute small">(${hi[2]})</span>` : '<span class="mute">样本太少</span>'}</td><td>${h0 && h0[2] >= 10 ? `${pct(h0[4])} <span class="mute small">(${h0[2]})</span>` : '<span class="mute">样本太少</span>'}</td></tr>`; }).join('')}</tbody></table></div></div>`;
 }
 
 function renderAbout() {
@@ -594,7 +594,7 @@ function renderWork(j) {
   const w = W[j], E = draw.E, staff = workStaff(j, 0), up = isUp(j), k = kf(j);
   const rel = W2.rel[j], pred = W2.up[j];
   const names = (key, max) => { const b = gbit(key), l = [...staff.entries()].filter(([, m]) => m & b).map(([p]) => p); return [l, l.slice(0, max).map(p => plink(p)).join('、') + (l.length > max ? ` 等 ${l.length} 人` : '')]; };
-  let h = `<div><h2>${esc(wname(j))}</h2><div class="mute">${w[2] ? esc(w[1]) + ' · ' : ''}${w[3]} · ${esc(PLAT[w[4]] || '')}${w[5].length ? ' · ' + w[5].map(t => slink(t)).join(' / ') : ''} · ${wext(j)}</div>
+  let h = `<div><h2>${esc(wname(j))}</h2><div class="mute">${w[2] ? esc(w[1]) + ' · ' : ''}${[w[3], esc(PLAT[w[4]] || ''), w[5].map(t => slink(t)).join(' / '), wext(j)].filter(Boolean).join(' · ')}</div>
     <div style="margin-top:6px">${up ? '<span class="tag new">尚未上映</span>' : ''}${k ? kbadge : ''}</div></div>
   <div class="facts"><div><b>${staff.size}</b><span>位制作人员（收录职位）</span></div><div><b>${names('ka', 0)[0].length}</b><span>位原画</span></div><div><b>${k ? k.e.filter(e => e[0] !== 'Overview').length : '—'}</b><span>${k ? '个分集/段落（KFSL）' : '分集数据'}</span></div></div>`;
   const mainRows = MAIN.map(key => { const [l, t] = names(key, 6); return l.length ? `<div style="margin:5px 0"><span class="tag">${esc(glabel(key))}</span> ${t}</div>` : ''; }).join('');
@@ -608,10 +608,11 @@ function renderWork(j) {
   if (up) {
     h += `<div class="sec"><h3>人员预测（尚未公布的职位）</h3>`;
     const roles = pred ? Object.entries(pred.p) : [];
+    if (roles.length && pred.so) h += `<p class="note" style="margin-top:0">仅依据制作公司${roles.every(([, l]) => l[0][1] < .3) ? '，可靠性低' : ''}。</p>`;
     if (!roles.length) h += `<p class="note">信息不足，暂无预测。</p>`;
     else {
       h += roles.sort((a, b) => MAIN.indexOf(a[0]) - MAIN.indexOf(b[0])).map(([key, l]) => {
-        const ev = W2.ev[key]; const hi = ev && ev.calib.find(c => c[0] >= .8);
+        const ev = l[0][1] >= .5 && (pred.so ? W2.ev0 : W2.ev)[key]; const hi = ev && ev.calib.find(c => c[0] >= .8);
         return `<div class="card" style="padding:10px 12px;margin:8px 0"><b>${esc(glabel(key))}</b>${l.map(([p, pb, inpq, dc, sc]) => `<div class="row"><div>${plink(p)}<div class="barbox"><div class="bar" style="width:${pb * 100}%;background:var(--pink)"></div></div><span class="note">${[inpq ? '前作同职' : '', dc ? `导演合作 ${dc}` : '', sc ? `该社 ${sc} 部` : ''].filter(Boolean).join(' · ')}</span></div><b>${pct(pb)}</b></div>`).join('')}
           ${ev ? `<p class="note" style="margin:4px 0 0">${hi ? `回测：≥80% 时命中 ${pct(hi[4])}` : `回测：首选命中 ${pct(ev.top1)}`}</p>` : ''}</div>`;
       }).join('');
@@ -644,13 +645,15 @@ function showSharedWork(x) {
   box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 function renderUpcoming() {
-  const ups = W.map((w, j) => j).filter(j => isUp(j)).sort((a, b) => W[a][3] < W[b][3] ? -1 : 1);
+  const all = W.map((w, j) => j).filter(j => isUp(j)), ups = all.filter(j => W[j][3] !== '未定档').sort((a, b) => W[a][3] < W[b][3] ? -1 : 1), tbd = all.filter(j => W[j][3] === '未定档');
   const withP = ups.filter(j => W2.up[j] && Object.keys(W2.up[j].p).length).length;
   $('upLede').textContent = `Bangumi 上已公布、上映日期在今天之后的作品共 ${ups.length} 部，其中 ${withP} 部已有足够信息（至少导演和制作公司）给出人员预测。点作品名可看完整的已公布人员、系列关系和每个职位的预测依据。`;
   const top = (j, key) => { const p = W2.up[j]?.p[key]; return p && p.length && p[0][1] >= .3 ? `${plink(p[0][0])} <span class="mute small">${pct(p[0][1])}</span>` : ''; };
   const ann = (j, key) => { const st = workStaff(j, gbit(key)); return [...st.keys()].slice(0, 2).map(p => plink(p)).join('、'); };
   const cell = (j, key) => ann(j, key) || (top(j, key) ? `<span class="tag new" style="margin-right:4px">预测</span>${top(j, key)}` : '<span class="mute">—</span>');
-  $('upList').innerHTML = `<table><thead><tr><th>上映</th><th>作品</th><th>制作公司</th><th>导演</th><th>系列构成</th><th>人物设定</th><th>音乐</th></tr></thead><tbody>${ups.slice(0, 60).map((j, k) => `<tr${k >= 12 ? ' class="more"' : ''}><td class="small">${W[j][3]}</td><td>${wlink(j)}</td><td class="small">${W[j][5].map(t => slink(t)).join(' / ') || '<span class="mute">未公布</span>'}</td><td class="small">${ann(j, 'dir') || '<span class="mute">未公布</span>'}</td><td class="small">${cell(j, 'comp')}</td><td class="small">${cell(j, 'cd')}</td><td class="small">${cell(j, 'music')}</td></tr>`).join('')}</tbody></table>`;
+  const tbl = (L, id) => `<table><thead><tr><th>上映</th><th>作品</th><th>制作公司</th><th>导演</th><th>系列构成</th><th>人物设定</th><th>音乐</th></tr></thead><tbody>${L.slice(0, 60).map((j, k) => `<tr${k >= 12 ? ' class="more"' : ''}><td class="small">${W[j][3]}</td><td>${wlink(j)}</td><td class="small">${W[j][5].map(t => slink(t)).join(' / ') || '<span class="mute">未公布</span>'}</td><td class="small">${ann(j, 'dir') || '<span class="mute">未公布</span>'}</td><td class="small">${cell(j, 'comp')}</td><td class="small">${cell(j, 'cd')}</td><td class="small">${cell(j, 'music')}</td></tr>`).join('')}</tbody></table>`;
+  $('upList').innerHTML = tbl(ups);
+  $('tbdList').innerHTML = tbl(tbd);
 }
 
 // ---------- load ----------
@@ -660,6 +663,7 @@ function renderUpcoming() {
   try {
     [INS, S, P, W, PRED, W2] = await Promise.all(['insights.json', 'studios.json', 'people.json', 'works.json', 'pred.json', 'works2.json'].map(u => getJSON(u, tick)));
     $('load').textContent = `数据截至 ${INS.meta.dump.replace('dump-', '')}（Bangumi 官方导出）`;
+    for (const r of W2.tbd || []) { r[3] = '未定档'; W.push(r); }
     init();
   } catch (e) { $('load').textContent = '数据载入失败：' + e.message; console.error(e); }
 })();
