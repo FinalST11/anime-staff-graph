@@ -74,7 +74,7 @@ function init() {
     teamInfo[c.id] = { label: `${st} · ${who}`, c };
   }
   const rf = $('rolef');
-  rf.innerHTML += G.map((g, b) => `<option value="${1 << b}">${esc(g[1])}</option>`).join('');
+  rf.innerHTML += G.map((g, b) => `<option value="${1 << b}" data-l="${esc(g[1])}">${esc(g[1])}</option>`).join('');
   const m = INS.meta;
   $('lede').innerHTML = `${T("Bangumi 2000–2027 年")} <b>${fmt(m.nworks)}</b> ${T("部动画，")}<b>${fmt(m.nstaff)}</b> ${T("名制作人员，")}<b>${fmt(m.ncredits)}</b> ${T("条署名")}`;
   renderStructure(); renderUpcoming(); renderStudios(); renderTeams(); renderEvals(); renderAbout(); renderWatch();
@@ -262,9 +262,9 @@ function render(sp) {
   function cull() {
     const placed = [], order = nodes.slice().sort((a, b) => (b.id === hov) - (a.id === hov) || (b.focal | 0) - (a.focal | 0) || a.rank - b.rank);
     const vis = new Set();
-    const T = d3.zoomTransform(el);
+    const ZT = d3.zoomTransform(el);
     for (const d of order) {
-      const x = T.x + X(d) * zk, y = T.y + (Y(d) - r(d) - 4) * zk, wd = lw(d), bx = [x - wd / 2 - 2, y - 13, x + wd / 2 + 2, y + 2];
+      const x = ZT.x + X(d) * zk, y = ZT.y + (Y(d) - r(d) - 4) * zk, wd = lw(d), bx = [x - wd / 2 - 2, y - 13, x + wd / 2 + 2, y + 2];
       const inside = bx[0] >= 0 && bx[2] <= w && bx[1] >= 0;
       if (d.focal || d.id === hov || (inside && !placed.some(p => bx[0] < p[2] && bx[2] > p[0] && bx[1] < p[3] && bx[3] > p[1]))) { placed.push(bx); vis.add(d.id); }
     }
@@ -312,14 +312,29 @@ function teamScale(teamOf, ids, focalId) {
   const legend = tops.map(t => `<span class="chip" role="button" tabindex="0" data-col="${col(t)}"><span class="dot" style="background:${col(t)}"></span>${esc(teamName(t))} <span class="mute">${(tc.get(t) % 1000) + (t === ft ? 1 : 0)}</span></span>`).join('') + `<span class="chip" role="button" tabindex="0" data-col="#B9BDC1"><span class="dot" style="background:#B9BDC1"></span>${T("其他")}</span>`;
   return { col, legend };
 }
+// show how many people each "their role" option would give, and grey out empty ones
+function roleCounts() {
+  const [ya, yb] = $('range').value.split('-').map(Number), c = new Array(G.length).fill(0);
+  if (mode === 'p') {
+    const seen = G.map(() => new Set());
+    for (const [j] of pw[focus]) { if (!inRange(j, ya, yb)) continue; const fl = W[j][6];
+      for (let k = 0; k < fl.length; k += 2) if (fl[k] !== focus) for (let b = 0; b < G.length; b++) if (fl[k + 1] & (1 << b)) seen[b].add(fl[k]); }
+    seen.forEach((x, b) => c[b] = x.size);
+  } else if (mode === 'w') { const fl = W[focus][6]; for (let k = 0; k < fl.length; k += 2) for (let b = 0; b < G.length; b++) if (fl[k + 1] & (1 << b)) c[b]++; }
+  else if (lens === 'share') { for (const [, o] of studioStaff(focus, ya, yb, 0)) for (let b = 0; b < G.length; b++) if (o.m & (1 << b)) c[b]++; }
+  for (const o of $('rolef').options) { if (o.value === '0') continue; const b = Math.log2(+o.value), n = c[b];
+    o.textContent = `${o.dataset.l} (${n})`; o.disabled = n === 0 && !o.selected; }
+}
 function draw() {
+  $('gbox').dataset.lens = lens;
+  if (focus != null) roleCounts();
   if (mode === 's') return drawStudio();
   if (mode === 'w') return drawWork();
   const f = focus, E = ego(f);
-  const T = teamScale(p => P[p][3], E.alters.map(a => a[0]), f);
+  const TS = teamScale(p => P[p][3], E.alters.map(a => a[0]), f);
   
-  $('teams').innerHTML = E.alters.length ? T.legend : `<span class="mute small">${T("这个时间范围内没有共同署名记录。")}</span>`;
-  render({ focal: f, alters: E.alters, links: E.links, color: p => T.col(P[p][3]), label: pname, aria: pfull,
+  $('teams').innerHTML = E.alters.length ? TS.legend : `<span class="mute small">${+$('rolef').value ? T("这个时间范围内没有担任此职位的合作者。") : T("这个时间范围内没有共同署名记录。")}</span>`;
+  render({ focal: f, alters: E.alters, links: E.links, color: p => TS.col(P[p][3]), label: pname, aria: pfull,
     onNode: setFocus, onEdge: showShared,
     tip: d => `<b>${esc(pfull(d.id))}</b><br>${esc(roles(P[d.id][7]).slice(0, 4).join(' / '))}<br>${d.focal ? '' : `${T("共同署名")} ${d.n} ${T("部，最近")} ${d.last} ${T("年")}<br>`}<span class="mute">${esc(teamName(P[d.id][3]))}</span>` });
   draw.E = E;
@@ -750,10 +765,10 @@ function wego(j) {
 }
 function drawWork() {
   const j = focus, E = wego(j);
-  const T = teamScale(workTeam, E.alters.map(a => a[0]), j);
+  const TS = teamScale(workTeam, E.alters.map(a => a[0]), j);
   
-  $('teams').innerHTML = E.alters.length ? T.legend : `<span class="mute small">${isUp(j) ? T("这部作品尚未上映，已公布的人员较少，还没有足够的共同署名。") : T("这个时间范围内没有共用人员的作品。")}</span>`;
-  render({ focal: j, alters: E.alters, links: E.links, color: k => T.col(workTeam(k)), label: k => wname(k).slice(0, 14), aria: wname,
+  $('teams').innerHTML = E.alters.length ? TS.legend : `<span class="mute small">${isUp(j) ? T("这部作品尚未上映，已公布的人员较少，还没有足够的共同署名。") : T("这个时间范围内没有共用人员的作品。")}</span>`;
+  render({ focal: j, alters: E.alters, links: E.links, color: k => TS.col(workTeam(k)), label: k => wname(k).slice(0, 14), aria: wname,
     onNode: setWork, onEdge: showSharedWork,
     tip: d => `<b>${esc(wname(d.id))}</b><br>${wd(d.id, 7)} · ${esc(PLAT[W[d.id][4]] || '')}${W[d.id][5].length ? ' · ' + esc(sname(W[d.id][5][0])) : ''}<br>${d.focal ? `${E.staff.size} ${T("位制作人员")}` : `${T("共用制作人员")} ${d.n} ${T("人")}`}` });
   draw.E = E;
