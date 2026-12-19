@@ -23,7 +23,7 @@ async function getJSON(url, onBytes) {
   return JSON.parse(new TextDecoder().decode(buf));
 }
 
-const pname = i => LANG === 'zh' ? (P[i][2] || P[i][1]) : LANG === 'en' ? (NEN?.p[i] || P[i][1]) : P[i][1];
+const pname = i => LANG === 'zh' ? (P[i][2] || P[i][1]) : LANG === 'en' ? (NEN?.p[i] || (DEPT ? DEPT.people[dByP().get(i)]?.[1] : '') || P[i][1]) : P[i][1];
 const pfull = i => { const a = pname(i); return a !== P[i][1] ? `${a}${T("（")}${P[i][1]}${T("）")}` : a; };
 const sname = s => LANG === 'zh' ? (S[s][2] || S[s][1]) : LANG === 'en' ? (NEN?.s[s] || S[s][1]) : S[s][1];
 const wname = j => LANG === 'zh' ? (W[j][2] || W[j][1]) : LANG === 'en' ? (NEN?.w[j] || W[j][1]) : W[j][1];
@@ -104,6 +104,8 @@ document.addEventListener('click', e => {
   if (b) { e.preventDefault(); setFocus(+b.dataset.p); $('sug').style.display = 'none'; $('q').value = ''; return; }
   const w = e.target.closest('[data-w]');
   if (w) { toggleWatch(+w.dataset.w); return; }
+  const kv = e.target.closest('[data-kv]');
+  if (kv) { setDept(+kv.dataset.kv, true, true); return; }
   const dk = e.target.closest('[data-k]');
   if (dk) { e.preventDefault(); setDept(+dk.dataset.k); $('sug').style.display = 'none'; $('q').value = ''; return; }
   const wk = e.target.closest('[data-wk]');
@@ -136,7 +138,7 @@ $('lens').addEventListener('change', () => { lens = $('lens').value; if (mode ==
 for (const id of ['range', 'rolef', 'topn', 'sameep']) $(id).addEventListener('change', () => { if (focus != null) { draw(); panel(); } });
 function route() {
   const h = location.hash.match(/^#([pswk])-(-?\d+)$/); if (!h) return false;
-  if (h[1] === 'k' && DEPT.people[+h[2]]) { if (mode !== 'k' || +h[2] !== focus) setDept(+h[2], false); return true; }
+  if (h[1] === 'k' && DEPT.people[+h[2]]) { if (mode !== 'k' || +h[2] !== focus) setDept(+h[2], false, true); return true; }
   if (h[1] === 'w' && wBySid.has(+h[2])) { const j = wBySid.get(+h[2]); if (mode !== 'w' || j !== focus) setWork(j, false); return true; }
   if (h[1] === 'p' && byBgm.has(+h[2])) { const i = byBgm.get(+h[2]); if (mode !== 'p' || i !== focus) setFocus(i, false); return true; }
   if (h[1] === 's' && sByBgm.has(+h[2])) { const i = sByBgm.get(+h[2]); if (mode !== 's' || i !== focus) setStudio(i, false); return true; }
@@ -610,7 +612,9 @@ function careerHeat(i) {
   return html;
 }
 
+const p4of = i => P[i][4];
 function renderSide(i) {
+  const dk = dByP().get(i), dw = dk != null ? new Set(deptIndex()[dk].map(x => x[0])).size : 0, deptFirst = dw > p4of(i);
   const p = P[i], mine = pw[i], E = draw.E;
   const rc = new Map(); for (const [, m] of mine) G.forEach((g, b) => { if (m & (1 << b)) rc.set(b, (rc.get(b) || 0) + 1); });
   const rtop = [...rc.entries()].sort((a, b) => b[1] - a[1]);
@@ -624,15 +628,16 @@ function renderSide(i) {
   let h = `<div style="display:flex;justify-content:space-between;gap:12px;align-items:start">
     <div><h2>${esc(pname(i))}</h2><div class="mute">${pname(i) !== p[1] ? esc(p[1]) + ' · ' : ''}${p[0] < 0 ? `<a href="https://keyframe-staff-list.com/person/${-p[0]}" target="_blank" rel="noopener">${T("KFSL 页面")}</a> ${T("· 仅见于 KFSL")}` : `<a href="https://bgm.tv/person/${p[0]}" target="_blank" rel="noopener">${T("Bangumi 页面")}</a>`}</div></div>
     <button class="btn ${watched ? 'on' : ''}" data-w="${i}" aria-pressed="${watched}">${watched ? T("已关注") : T("关注")}</button></div>
-  <div class="facts"><div><b>${p[4]}</b><span>${T("部作品")}</span></div><div><b>${p[5]}–${Math.min(p[6], 2027)}</b><span>${T("署名年份")}</span></div><div><b>${E ? E.cnt.size : 0}</b><span>${T("合作者（当前时间范围）")}</span></div></div>
+  <div class="facts"><div><b>${p[4]}${dw ? ` <span class="mute" style="font-size:16px">+ ${dw}</span>` : ''}</b><span>${T("部作品")}${dw ? ' ' + T("（+ 其他部门）") : ''}</span></div><div><b>${p[5]}–${Math.min(p[6], 2027)}</b><span>${T("署名年份")}</span></div><div><b>${E ? E.cnt.size : 0}</b><span>${T("合作者（当前时间范围）")}</span></div></div>
   <div>${rtop.slice(0, 6).map(([b, n]) => `<span class="tag">${esc(G[b][1])} ${n}</span>`).join('')}</div>
   <p class="small" style="margin:10px 0 0">${T("所属班底：")}<b>${esc(teamName(p[3]))}</b>${p[3] < 0 ? T("（近十年作品不足 3 部，未参与分群）") : ''}</p>
   <div class="sec"><h3>${T("职业轨迹")}</h3><div class="tbl">${careerHeat(i)}</div></div>`;
+  if (deptFirst) h += deptForPerson(i);
   if (upcoming.length) h += `<div class="sec"><h3>${T("已公布的未来作品")}</h3><ul class="wlist">${wl(upcoming)}</ul></div>`;
   h += `<div class="sec"><h3>${T("最近作品")}</h3><ul class="wlist">${wl(recent)}</ul></div>`;
   if (stop.length) h += `<div class="sec"><h3>${T("常合作的制作公司")}</h3>${stop.map(([s, n]) => `<div class="row"><div>${slink(s)}<div class="barbox"><div class="bar" style="width:${n / stop[0][1] * 100}%"></div></div></div><span>${n} ${T("部")}</span></div>`).join('')}</div>`;
   if (E && E.alters.length) h += `<div class="sec"><h3>${T("共同署名最多（")}${E.ya}–${E.yb}${T("）")}</h3>${E.alters.slice(0, 8).map(([q, o]) => `<div class="row"><div>${plink(q)} <span class="mute small">${esc(roles(P[q][7]).slice(0, 2).join('/'))}</span></div><button class="lnk small" data-shared="${q}">${o.n} ${T("部 · 最近")} ${o.last}</button></div>`).join('')}</div>`;
-  h += deptForPerson(i);
+  if (!deptFirst) h += deptForPerson(i);
   h += `<div id="shared"></div>`;
   h += predHTML(i, pr);
   $('side').innerHTML = h;
@@ -874,7 +879,7 @@ function deptForWork(j) {
 function deptForPerson(i) {
   const k = dByP().get(i); if (k == null) return '';
   const l = deptIndex()[k]; if (!l.length) return '';
-  return `<div class="sec"><h3>${T("其他部门的工作")} <span class="mute small">${T("仅 KFSL 记录")}</span></h3><ul class="wlist">${byWork(l).map(([j, ds]) => `<li>${wlink(j)} <span class="mute small">${wd(j, 4)} · ${ds.map(d => esc(T(DLAB[d]))).join('/')}</span></li>`).join('')}</ul></div>`;
+  return `<div class="sec"><h3>${T("其他部门的工作")} <span class="mute small">${T("仅 KFSL 记录")}</span></h3><p style="margin:4px 0 8px"><button class="btn" data-kv="${k}">${T("看同部门同事关系图")}</button></p><ul class="wlist">${byWork(l).map(([j, ds]) => `<li>${wlink(j)} <span class="mute small">${wd(j, 4)} · ${ds.map(d => esc(T(DLAB[d]))).join('/')}</span></li>`).join('')}</ul></div>`;
 }
 // colleagues = people credited in the same department on the same work
 function dego(k) {
@@ -890,12 +895,12 @@ function drawDept() {
   const k = focus, E = dego(k), used = new Set(E.alters.map(([q]) => mainDept(q)));
   $('teams').innerHTML = E.alters.length ? DEPTS.filter(d => used.has(d)).map(d => `<span class="chip" role="button" tabindex="0" data-col="${DCOL[d]}"><span class="dot" style="background:${DCOL[d]}"></span>${esc(T(DLAB[d]))}</span>`).join('') : `<span class="mute small">${T("这个时间范围内没有记录。")}</span>`;
   render({ focal: k, alters: E.alters, links: E.links, color: q => DCOL[mainDept(q)] || '#B9BDC1', label: q => dname(q).slice(0, 12), aria: dname,
-    onNode: q => { const p = DEPT.people[q]; p[3] >= 0 ? setFocus(p[3]) : setDept(q); }, onEdge: showDeptShared,
+    onNode: q => setDept(q, true, true), onEdge: showDeptShared,
     tip: d => `<b>${esc(dname(d.id))}</b><br>${d.focal ? esc(T(DLAB[mainDept(d.id)] || '')) : `${T("同部门共事")} ${d.n} ${T("部")} · ${[...E.cnt.get(d.id).d].map(x => esc(T(DLAB[x]))).join('/')}`}` });
   draw.E = E;
 }
-function setDept(k, push = true) {
-  const p = DEPT.people[k]; if (p[3] >= 0) return setFocus(p[3], push);
+function setDept(k, push = true, force = false) {
+  const p = DEPT.people[k]; if (p[3] >= 0 && !force) return setFocus(p[3], push);
   mode = 'k'; focus = k; $('sameep').disabled = true; nav('k', k);
   if (push) { history.replaceState(null, '', '#k-' + k); track('k', k, T("人物：") + dname(k)); }
   draw(); renderDept(k);
@@ -905,7 +910,7 @@ function renderDept(k) {
   const p = DEPT.people[k], l = deptIndex()[k].slice().sort((a, b) => W[a[0]][3] < W[b[0]][3] ? 1 : -1), E = draw.E;
   const ys = l.map(([j]) => wyear(j)).filter(y => y < 9000);
   let h = `<div><h2>${esc(dname(k))}</h2><div class="mute">${p[1] && p[1] !== dname(k) ? esc(p[1]) + ' · ' : ''}${esc([...new Set(l.map(x => T(DLAB[x[1]])))].join(' / '))}${p[2] ? ` · <a href="https://keyframe-staff-list.com/person/${encodeURIComponent(p[2])}" target="_blank" rel="noopener">${T("KFSL 页面")}</a>` : ''}</div>
-    <div style="margin-top:6px"><span class="tag">${T("仅 KFSL 记录")}</span></div></div>
+    <div style="margin-top:6px"><span class="tag">${T("仅 KFSL 记录")}</span>${p[3] >= 0 ? ` <button class="lnk small" data-p="${p[3]}">${T("主要职位的人物页")}</button>` : ''}</div></div>
     <div class="facts"><div><b>${new Set(l.map(x => x[0])).size}</b><span>${T("部作品")}</span></div><div><b>${ys.length ? Math.min(...ys) + '–' + Math.max(...ys) : '—'}</b><span>${T("署名年份")}</span></div><div><b>${E.cnt.size}</b><span>${T("位同部门同事")}</span></div></div>
     <div class="sec"><h3>${T("参与作品")}</h3><ul class="wlist">${byWork(l).map(([j, ds]) => `<li>${wlink(j)} <span class="mute small">${wd(j, 4)} · ${ds.map(d => esc(T(DLAB[d]))).join('/')}</span></li>`).join('')}</ul></div>`;
   if (E.alters.length) h += `<div class="sec"><h3>${T("最常一起的同部门同事")}</h3>${E.alters.slice(0, 10).map(([q, o]) => `<div class="row"><div>${dlink(q)}</div><span>${o.n} ${T("部")}</span></div>`).join('')}</div>`;
