@@ -2,7 +2,7 @@
 import json, sys, os
 new, old = sys.argv[1], sys.argv[2]
 rd = lambda f: json.load(open(f)) if open(f).read(1) in '[{' else None
-files = ['insights.json', 'people.json', 'works.json', 'studios.json', 'pred.json', 'works2.json', 'comp.json', 'names_en.json']
+files = ['insights.json', 'people.json', 'works.json', 'studios.json', 'pred.json', 'works2.json', 'comp.json', 'names_en.json', 'dept.json']
 for f in files:
     json.load(open(os.path.join(new, f)))
 I1, I0 = json.load(open(os.path.join(new, 'insights.json'))), json.load(open(os.path.join(old, 'insights.json')))
