@@ -28,7 +28,7 @@ const pfull = i => { const a = pname(i); return a !== P[i][1] ? `${a}${T("（")}
 const sname = s => LANG === 'zh' ? (S[s][2] || S[s][1]) : LANG === 'en' ? (NEN?.s[s] || S[s][1]) : S[s][1];
 const wname = j => LANG === 'zh' ? (W[j][2] || W[j][1]) : LANG === 'en' ? (NEN?.w[j] || W[j][1]) : W[j][1];
 const wd = (j, n) => W[j][3] === TBD ? T("未定档") : W[j][3] ? W[j][3].slice(0, n) : T("年份不明");
-const wyear = j => +wd(j, 4);
+const wyear = j => { const d = W[j][3]; return d && d !== TBD ? +d.slice(0, 4) : NaN; };  // NaN for undated: never inside a year range
 const wlink = j => `<button class="lnk" data-wk="${j}">${esc(wname(j))}</button>`;
 const kfslLink = sl => `<a href="https://keyframe-staff-list.com/staff/${encodeURIComponent(sl)}" target="_blank" rel="noopener">${T("KFSL 页面")}</a>`;
 const wext = j => [W[j][0] > 0 ? `<a href="https://bgm.tv/subject/${W[j][0]}" target="_blank" rel="noopener">${T("Bangumi 页面")}</a>` : '', ...(W2?.kfl?.[j] || []).map(kfslLink)].filter(Boolean).join(' · ');
@@ -222,7 +222,7 @@ function ego(f) {
   const [ya, yb] = $('range').value.split('-').map(Number), rf = +$('rolef').value, N = +$('topn').value, se = $('sameep').checked, rel = $('rel').value;
   const cnt = new Map();
   for (const [j] of pw[f]) {
-    const y = wyear(j); if (y < ya || y > yb) continue;
+    const y = wyear(j); if (!(y >= ya && y <= yb)) continue;
     const fl = W[j][6];
     for (let k = 0; k < fl.length; k += 2) {
       const p = fl[k]; if (p === f || (rf && !(fl[k + 1] & rf))) continue;
@@ -560,7 +560,7 @@ function setStudio(s, push = true) {
 }
 function renderStudio(s) {
   const E = draw.E, works = sw[s].slice().sort((a, b) => W[a][3] < W[b][3] ? 1 : -1);
-  const years = works.map(wyear), y0 = Math.min(...years), y1 = Math.max(...years);
+  const years = works.map(wyear).filter(Number.isFinite), y0 = Math.min(...years), y1 = Math.max(...years);
   const byYear = new Map(); for (const y of years) byYear.set(y, (byYear.get(y) || 0) + 1);
   const ys = []; for (let y = Math.max(2000, y0); y <= Math.min(2027, y1); y++) ys.push(y);
   const ymax = Math.max(1, ...byYear.values());
@@ -572,7 +572,7 @@ function renderStudio(s) {
   const partnerWorks = new Set([...[...hiredBy.values()].flatMap(o => o.w), ...[...fOut.values()].flatMap(o => o.w)]);
   let h = `<div><h2>${esc(sname(s))}</h2><div class="mute">${sname(s) !== S[s][1] ? esc(S[s][1]) + ' · ' : ''}${kindLab} <a href="https://bgm.tv/person/${S[s][0]}" target="_blank" rel="noopener">${T("Bangumi 页面")}</a></div></div>
 `;
-  if (isStudio) h += `<div class="facts"><div><b>${works.length}</b><span>${T("部作品（动画制作）")}</span></div><div><b>${y0}–${Math.min(y1, 2027)}</b><span>${T("作品年份")}</span></div><div><b>${fmt(E.staff.size)}</b><span>${T("参与人员（")}${E.ya}–${E.yb}${T("）")}</span></div></div>
+  if (isStudio) h += `<div class="facts"><div><b>${works.length}</b><span>${T("部作品（动画制作）")}</span></div><div><b>${years.length ? y0 + '–' + Math.min(y1, 2027) : '—'}</b><span>${T("作品年份")}</span></div><div><b>${fmt(E.staff.size)}</b><span>${T("参与人员（")}${E.ya}–${E.yb}${T("）")}</span></div></div>
   <div class="sec"><h3>${T("每年作品数")}</h3><div style="display:flex;align-items:flex-end;gap:2px;height:64px">${ys.map(y => `<div title="${y}${T("：")}${byYear.get(y) || 0} ${T("部")}" style="flex:1;min-width:3px;height:${(byYear.get(y) || 0) / ymax * 100}%;background:var(--sky);border-radius:2px 2px 0 0;opacity:${byYear.get(y) ? 1 : .15}"></div>`).join('')}</div><div class="mute small" style="display:flex;justify-content:space-between"><span>${ys[0]}</span><span>${ys[ys.length - 1]}</span></div></div>`;
   else h += `<div class="facts"><div><b>${partnerWorks.size}</b><span>${T("部参与作品")}（${ra}–${rb}）</span></div><div><b>${hiredBy.size}</b><span>${T("家委托它的制作公司")}</span></div><div><b>${fOut.size}</b><span>${T("家受它出资的制作公司")}</span></div></div>`;
   if (isStudio) {
@@ -629,7 +629,7 @@ let rT; new ResizeObserver(() => { clearTimeout(rT); rT = setTimeout(() => focus
 function careerHeat(i) {
   const y0 = Math.max(2000, P[i][5]), y1 = Math.min(2027, P[i][6]);
   const rows = new Map();
-  for (const [j, m] of pw[i]) G.forEach((g, b) => { if (m & (1 << b)) { const k = rows.get(b) || new Map(); k.set(wyear(j), (k.get(wyear(j)) || 0) + 1); rows.set(b, k); } });
+  for (const [j, m] of pw[i]) G.forEach((g, b) => { if (m & (1 << b)) { const k = rows.get(b) || new Map(); const y = wyear(j); if (Number.isFinite(y)) { k.set(y, (k.get(y) || 0) + 1); rows.set(b, k); } } });
   const ys = []; for (let y = y0; y <= y1; y++) ys.push(y);
   const order = [...rows.keys()].sort((a, b) => a - b);
   let html = `<div id="heat" style="grid-template-columns:6.5em repeat(${ys.length},minmax(9px,1fr));min-width:${110 + ys.length * 11}px">`;
@@ -790,7 +790,7 @@ function wego(j) {
   const staff = workStaff(j, rf), cnt = new Map();
   for (const p of staff.keys()) for (const [k, m] of pw[p]) {
     if (k === j || (rf && !(m & rf))) continue;
-    const y = wyear(k); if (y < ya || y > yb) continue;
+    const y = wyear(k); if (!(y >= ya && y <= yb)) continue;
     let o = cnt.get(k); if (!o) cnt.set(k, o = { n: 0, last: y, staff: [] });
     o.n++; o.staff.push(p);
   }
@@ -948,7 +948,7 @@ function setDept(k, push = true, force = false) {
 }
 function renderDept(k) {
   const p = DEPT.people[k], l = deptIndex()[k].slice().sort((a, b) => W[a[0]][3] < W[b[0]][3] ? 1 : -1), E = draw.E;
-  const ys = l.map(([j]) => wyear(j)).filter(y => y < 9000);
+  const ys = l.map(([j]) => wyear(j)).filter(Number.isFinite);
   let h = `<div><h2>${esc(dname(k))}</h2><div class="mute">${p[1] && p[1] !== dname(k) ? esc(p[1]) + ' · ' : ''}${esc([...new Set(l.map(x => T(DLAB[x[1]])))].join(' / '))}${p[2] ? ` · <a href="https://keyframe-staff-list.com/person/${encodeURIComponent(p[2])}" target="_blank" rel="noopener">${T("KFSL 页面")}</a>` : ''}</div>
     <div style="margin-top:6px"><span class="tag">${T("仅 KFSL 记录")}</span>${p[3] >= 0 ? ` <button class="lnk small" data-p="${p[3]}">${T("主要职位的人物页")}</button>` : ''}</div></div>
     <div class="facts"><div><b>${new Set(l.map(x => x[0])).size}</b><span>${T("部作品")}</span></div><div><b>${ys.length ? Math.min(...ys) + '–' + Math.max(...ys) : '—'}</b><span>${T("署名年份")}</span></div><div><b>${E.cnt.size}</b><span>${T("位同部门同事")}</span></div></div>
