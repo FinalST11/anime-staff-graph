@@ -42,7 +42,7 @@ for l in open(D + 'subject.jsonlines'):
 out = dict(
   p=[pen.get(p[0]) or byname.get(p[1]) or '' for p in P],
   s=[(s[1] if ascii_ok(s[1]) else '') or (s[2] if ascii_ok(s[2]) else '') or pen.get(s[0]) or '' for s in S],
-  w=[wen.get(w[0], '') for w in W] + [wen.get(r[0], '') for r in W2['tbd']])
+  w=[wen.get(w[0], '') for w in W] + [wen.get(r[0], '') for r in W2['tbd']] + [r[8].get('en', '') for r in W2.get('kw', [])])
 print('people', sum(1 for x in out['p'] if x), len(P), 'studios', sum(1 for x in out['s'] if x), len(S), 'works', sum(1 for x in out['w'] if x), len(out['w']))
 json.dump(out, open('/home/claude/site2/names_en.json', 'w'), ensure_ascii=False, separators=(',', ':'))
 import os; print(os.path.getsize('/home/claude/site2/names_en.json'))

@@ -1,7 +1,7 @@
 """Merge KFSL ufotable credits into the Bangumi base. Writes base_merged.pkl + kfsl_eps.pkl + report."""
-import json, pickle, collections, sys, re
+import json, os, pickle, collections, sys, re
 sys.path.insert(0, '/home/claude/work')
-from kfsl_parse import parse, norm
+from kfsl_parse import parse, norm, role_groups, groups_for
 
 OVERRIDE = {'fate-zero-2nd-season': 10639, 'god-eater-prologue': None,
             'fate-stay-night-heaven-s-feel-ii-lost-butterfly': 175599,
@@ -112,8 +112,8 @@ COMPAT_BITS = {d: sum(BIT[g] for g in gs) for d, gs in COMPAT.items()}
 pmask_or = collections.defaultdict(int)
 for (p_, s_), m_ in pmask.items(): pmask_or[p_] |= m_
 dept = collections.defaultdict(lambda: collections.defaultdict(set)); dpeople = {}
-for w in use:
-    sid = w['sid']; meta, rows = parse('/home/claude/kfsl/ufo/%s.json' % w['slug'])
+for w in works:
+    sid = w['sid'] if w.get('sid') else 'slug:' + w['slug']; meta, rows = parse('/home/claude/kfsl/ufo/%s.json' % w['slug'])
     for r in rows:
         if r['groups'] or r['nc']: continue
         k = dept_of(r['cat'], r['role'])
@@ -123,13 +123,56 @@ for w in use:
             pid = aid2pid.get(key)
             if pid is None:
                 cands = byname.get(norm(r['ja'])) or set()
-                pid, amb = pick(cands, sid) if cands else (None, False)
-                if pid is None and not amb: pid = by_romaji(r['en'], sid)
+                pid, amb = pick(cands, sid if isinstance(sid, int) else None) if cands else (None, False)
+                if pid is None and not amb: pid = by_romaji(r['en'], sid if isinstance(sid, int) else None)
                 # a name match alone is not enough: require ufotable credits or a related role elsewhere (avoid same-name strangers)
                 if pid is not None and not ufo_cred[pid] and not (pmask_or.get(pid, 0) & COMPAT_BITS[k]): pid = None; stats['dept_name_match_rejected'] += 1
             dpeople[key] = dict(ja=r['ja'], en=r['en'], aid=r['aid'], pid=pid)
         dept[sid][k].add(key)
 stats['dept_people'] = len(dpeople); stats['dept_people_linked'] = sum(1 for v in dpeople.values() if v['pid'] is not None)
+
+# ---- complete copy of every list (all people and companies, uncredited marked), people resolved to Bangumi where evidence allows ----
+import glob
+def resolve(r, sid):
+    key = r['aid'] or ('n:' + norm(r['ja'] or r['en']))
+    if key in aid2pid: return aid2pid[key]
+    if key in dpeople and dpeople[key]['pid'] is not None: return dpeople[key]['pid']
+    cands = byname.get(norm(r['ja'])) or set()
+    pid, amb = pick(cands, sid) if cands else (None, False)
+    if pid is None and not amb: pid = by_romaji(r['en'], sid)
+    if pid is None: return None
+    gb = sum(BIT[g] for g in r['groups']) if r['groups'] else 0
+    dk = dept_of(r['cat'], r['role']); db = COMPAT_BITS.get(dk, 0) if dk else 0
+    return pid if (ufo_cred[pid] or (pmask_or.get(pid, 0) & (gb | db))) else None
+lists = {}
+slug2sid = {w['slug']: w.get('sid') for w in works}
+for f in sorted(glob.glob('/home/claude/kfsl/ufo/*.json')):
+    d = json.load(open(f, encoding='utf-8')); slug = os.path.basename(f)[:-5]  # file name = the key used by the work-match table
+    meta, _ = parse(f); sid = slug2sid.get(slug)
+    menus = [m.get('name', '') for m in d.get('menus', [])]; agg = collections.OrderedDict()
+    for mi, m in enumerate(d.get('menus', [])):
+        for cat in m.get('credits', []):
+            for r in cat.get('roles', []):
+                role = r.get('original', '') or r.get('name', '')
+                gs = groups_for(role, cat.get('name'))
+                for st in r.get('staff', []):
+                    if not isinstance(st, dict) or not (st.get('ja') or st.get('en')): continue
+                    if ('id' in st and st['id'] is None and not st.get('ja')) or re.search(r'kfsl|scraper', st.get('en') or '', re.I): continue
+                    isS = bool(st.get('isStudio')); nc = bool(st.get('isNC'))
+                    row = dict(cat=cat.get('name', ''), role=role, groups=sorted(gs), ja=st.get('ja', ''), en=st.get('en', ''), aid=str(st.get('id') or ''))
+                    pid = None if isS else resolve(row, sid if isinstance(sid, int) else None)
+                    k = (row['cat'], role, row['ja'], row['en'], row['aid'], isS, nc)
+                    if k not in agg: agg[k] = [row['cat'], role, row['groups'], row['ja'], row['en'], row['aid'], pid, int(isS), int(nc), []]
+                    if mi not in agg[k][9]: agg[k][9].append(mi)
+    st_ = (meta.get('start') or {})
+    iv = lambda x, dft: int(x) if str(x or '').strip().isdigit() else dft
+    date = '%04d-%02d-%02d' % (iv(st_.get('year'), 0), iv(st_.get('month'), 1), iv(st_.get('day'), 1)) if iv(st_.get('year'), 0) else ''
+    if not date and str((d.get('anilist') or {}).get('seasonYear') or '').isdigit(): date = str(d['anilist']['seasonYear'])  # year only
+    lists[slug] = dict(t=meta.get('title') or slug, n=meta.get('native') or '', f=meta.get('format') or '', d=date, sid=sid if isinstance(sid, int) else None,
+                       au=d.get('author', ''), menus=menus, rows=list(agg.values()))
+json.dump(lists, open('/home/claude/work/kfsl_lists.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+stats['full_lists'] = len(lists); stats['full_rows'] = sum(len(v['rows']) for v in lists.values())
+stats['full_people_rows_linked'] = sum(1 for v in lists.values() for r in v['rows'] if not r[7] and r[6] is not None)
 stats['kfsl_only_people'] = len(kpersons)
 stats['works_merged'] = len({w['sid'] for w in use})
 print(dict(stats)); print('ambiguous names (left separate):', list(ambiguous)[:20])

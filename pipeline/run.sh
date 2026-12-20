@@ -20,10 +20,10 @@ echo "$SHA  $ZIP" | sha256sum -c - >/dev/null
 rm -rf "$ROOT/data/dump" && mkdir -p "$ROOT/data/dump" && unzip -q -o "$ZIP" -d "$ROOT/data/dump"
 
 # 2. scripts use /home/claude/{work,data,site2}; point them at $ROOT
-for f in "$REPO"/pipeline/*.py "$REPO"/pipeline/kfsl_delta.json; do cp "$f" "$ROOT/work/"; done
+for f in "$REPO"/pipeline/*.py "$REPO"/pipeline/kfsl_delta.json "$REPO"/pipeline/kfsl_lists.json; do cp "$f" "$ROOT/work/"; done
 sed -i "s#/home/claude/#$ROOT/#g" "$ROOT"/work/*.py
 cd "$ROOT/work"
-for step in step1 step2 build_base kfsl_apply analyze_m export_m upcoming works2_export tbd names_en comp teamname team_merge dept_export; do
+for step in step1 step2 build_base kfsl_apply analyze_m export_m upcoming works2_export tbd kfsl_works_export names_en comp teamname team_merge dept_export; do
   echo "== $step"; python3 "$step.py" > "$ROOT/work/$step.log" 2>&1 || { echo "STEP_FAILED $step"; tail -20 "$ROOT/work/$step.log"; exit 2; }
 done
 
@@ -32,4 +32,5 @@ python3 "$REPO/pipeline/check.py" "$ROOT/site2" "$REPO"
 python3 "$REPO/pipeline/summary.py" "$REPO" "$ROOT/site2" > "$ROOT/summary.txt" || echo "(summary failed)" > "$ROOT/summary.txt"
 cat "$ROOT/summary.txt"
 for f in insights.json people.json works.json studios.json pred.json works2.json comp.json names_en.json dept.json; do cp "$ROOT/site2/$f" "$REPO/$f"; done
+rm -rf "$REPO/kfsl" && cp -r "$ROOT/site2/kfsl" "$REPO/kfsl"
 echo "UPDATED $SG_DUMP"

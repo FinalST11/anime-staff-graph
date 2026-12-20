@@ -22,5 +22,5 @@ B2['staff_ids'] = sorted(p for p, c in cnt.items() if c >= 2 or p in kp)
 pickle.dump(B2, open('/home/claude/work/base_merged.pkl', 'wb'))
 pickle.dump(dict(eps=eps, added={k: sorted(v) for k, v in added.items()}, authors={int(k): v for k, v in X['authors'].items()},
                  kpersons={int(k): v for k, v in X['kpersons'].items()}, works=X['works'],
-                 dept={int(k): v for k, v in X.get('dept', {}).items() if int(k) in keep}, dpeople=X.get('dpeople', {})), open('/home/claude/work/kfsl_extra.pkl', 'wb'))
+                 dept={(int(k) if k.lstrip('-').isdigit() else k): v for k, v in X.get('dept', {}).items() if not k.lstrip('-').isdigit() or int(k) in keep}, dpeople=X.get('dpeople', {})), open('/home/claude/work/kfsl_extra.pkl', 'wb'))
 print('kfsl works', len(eps), 'staff', len(B2['staff_ids']), 'added pairs', sum(len(v) for v in added.values()))

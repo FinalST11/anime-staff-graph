@@ -37,6 +37,26 @@ def norm(s):
     s = unicodedata.normalize('NFKC', s or '').translate(VAR)
     return re.sub(r'[\s\u3000・\.]', '', s).lower()
 
+
+# English role titles (game cutscenes, some films): only inside production categories, so e.g. a soundtrack
+# "Director & Co-Producer" is not read as a series director
+EN_ROLES = {'DIRECTOR': 'dir', 'STORYBOARD': 'sb', 'OPENING ANIMATION EVENT': None, 'CHARACTER DESIGN': 'cd', 'CHARACTER DESIGNER': 'cd',
+            'ANIMATION CHARACTER DESIGNER': 'cd', 'GENERAL DRAWING DIRECTOR': 'cad', 'ANIMATION DIRECTOR': 'ad', 'KEY ANIMATION DIRECTOR': 'ad',
+            'ARTES KEY ANIMATION DIRECTOR': 'ad', 'KEY ANIMATION SUPERVISOR': 'ad', 'ART DIRECTOR': 'art', 'ART DIRECTORS': 'art',
+            'COLOR DESIGNER': 'color', 'COLOR COORDINATOR': 'color', 'COMPOSITE DIRECTOR': 'photo', 'CINEMATOGRAPHER': 'photo',
+            'CG DIRECTOR': 'cg', '3D DIRECTOR': 'cg', '3DCGI DIRECTOR': 'cg', 'EDITOR': 'edit', 'EDITING': 'edit',
+            'SCENARIST': 'script', 'SCENARIO WRITER': 'script', 'SCREENPLAY': 'script'}
+EN_CATS = {'Main Staff', 'Background Art', 'Photography', '3DCG', 'Editing', 'Finish Animation', 'Key Animation'}
+def groups_for(role, cat):
+    gs = role_groups(role or '')
+    if not gs and cat == 'Key Animation': gs = {'ka'}
+    if not gs and cat == '2nd Key Animation': gs = {'ka2'}
+    if not gs and cat in EN_CATS and not re.search(r'[\u3040-\u30ff\u4e00-\u9fff]', role or ''):
+        for part in re.split(r'\s*[,/&]\s*', (role or '').upper()):
+            g = EN_ROLES.get(part.strip())
+            if g: gs = gs | {g}
+    return gs
+
 def parse(path):
     d = json.load(open(path, encoding='utf-8'))
     rows = []
@@ -44,10 +64,7 @@ def parse(path):
         ep = m.get('name', '')
         for cat in m.get('credits', []):
             for r in cat.get('roles', []):
-                gs = role_groups(r.get('original', ''))
-                # some lists label roles in English only: fall back on the category
-                if not gs and cat.get('name') == 'Key Animation': gs = {'ka'}
-                if not gs and cat.get('name') == '2nd Key Animation': gs = {'ka2'}
+                gs = groups_for(r.get('original', ''), cat.get('name'))
                 for s in r.get('staff', []):
                     if not isinstance(s, dict) or s.get('isStudio') or not (s.get('ja') or s.get('en')):
                         continue

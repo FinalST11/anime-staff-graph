@@ -5,7 +5,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const fmt = n => n.toLocaleString('en-US');
 applyStatic(document.body);
 const pct = x => Math.round(x * 100) + '%';
-const PLAT = {1:'TV',2:'OVA',3:T("剧场版"),5:'WEB'};
+const PLAT = {1:'TV',2:'OVA',3:T("剧场版"),5:'WEB',101:T("游戏动画"),102:'MV',103:T("广告/PV"),104:T("特别篇")};
 const COLORS = ['#D23A2A','#2B5EC2','#3E8E4F','#E08A1E','#7D4CB0','#1C8C8C','#8B5A2B','#D9578F','#8A8F2A','#56708A'];
 
 let NEN = null, COMP = null, DEPT = null, dpw = null, W, P, S, PRED, INS, W2, G, pw, byBgm, sByBgm, wBySid, teamInfo = {};
@@ -27,10 +27,11 @@ const pname = i => LANG === 'zh' ? (P[i][2] || P[i][1]) : LANG === 'en' ? (NEN?.
 const pfull = i => { const a = pname(i); return a !== P[i][1] ? `${a}${T("（")}${P[i][1]}${T("）")}` : a; };
 const sname = s => LANG === 'zh' ? (S[s][2] || S[s][1]) : LANG === 'en' ? (NEN?.s[s] || S[s][1]) : S[s][1];
 const wname = j => LANG === 'zh' ? (W[j][2] || W[j][1]) : LANG === 'en' ? (NEN?.w[j] || W[j][1]) : W[j][1];
-const wd = (j, n) => W[j][3] === TBD ? T(T("未定档")) : W[j][3].slice(0, n);
+const wd = (j, n) => W[j][3] === TBD ? T("未定档") : W[j][3] ? W[j][3].slice(0, n) : T("年份不明");
 const wyear = j => +wd(j, 4);
 const wlink = j => `<button class="lnk" data-wk="${j}">${esc(wname(j))}</button>`;
-const wext = j => `<a href="https://bgm.tv/subject/${W[j][0]}" target="_blank" rel="noopener">${T("Bangumi 页面")}</a>`;
+const kfslLink = sl => `<a href="https://keyframe-staff-list.com/staff/${encodeURIComponent(sl)}" target="_blank" rel="noopener">${T("KFSL 页面")}</a>`;
+const wext = j => [W[j][0] > 0 ? `<a href="https://bgm.tv/subject/${W[j][0]}" target="_blank" rel="noopener">${T("Bangumi 页面")}</a>` : '', ...(W2?.kfl?.[j] || []).map(kfslLink)].filter(Boolean).join(' · ');
 const roles = m => G.filter((g, b) => m & (1 << b)).map(g => g[1]);
 const bare = n => n.replace(/[（(][^）)]*[）)]$/, '').trim();
 // short studio name for team labels: drop city prefix and corporate suffixes of Chinese company names
@@ -104,6 +105,8 @@ document.addEventListener('click', e => {
   if (b) { e.preventDefault(); setFocus(+b.dataset.p); $('sug').style.display = 'none'; $('q').value = ''; return; }
   const w = e.target.closest('[data-w]');
   if (w) { toggleWatch(+w.dataset.w); return; }
+  const kfb = e.target.closest('[data-kfull]');
+  if (kfb) { showFull(+kfb.dataset.kfull); return; }
   const kv = e.target.closest('[data-kv]');
   if (kv) { setDept(+kv.dataset.kv, true, true); return; }
   const dk = e.target.closest('[data-k]');
@@ -860,6 +863,7 @@ function renderWork(j) {
   }
   if (E.alters.length) h += `<div class="sec"><h3>${T("共用人员最多的作品")}</h3>${E.alters.slice(0, 8).map(([x, o]) => `<div class="row"><div>${wlink(x)} <span class="mute small">${wd(x, 4)}</span></div><button class="lnk small" data-sharedwork="${x}">${o.n} ${T("人")}</button></div>`).join('')}</div>`;
   h += deptForWork(j);
+  if (W2.kfl?.[j]) h += `<div class="sec"><h3>${T("KFSL 完整人员表")}</h3><div id="kfull"><button class="btn" data-kfull="${j}">${T("显示全部署名")}</button></div></div>`;
   h += `<div id="shared"></div>`;
   $('side').innerHTML = h;
 }
@@ -959,6 +963,33 @@ function showDeptShared(q) {
   box.innerHTML = `<div class="sec card" style="padding:12px"><h3>${esc(dname(focus))} — ${dlink(q)}</h3><ul class="wlist">${[...new Set(o.w)].map(j => `<li>${wlink(j)} <span class="mute small">${wd(j, 4)}</span></li>`).join('')}</ul></div>`;
 }
 
+// ---------- full KFSL staff table (every role, person and company; uncredited marked), loaded on demand ----------
+let deptByAid = null;
+async function showFull(j) {
+  const box = $('kfull'); if (!box) return;
+  box.innerHTML = `<span class="mute small">${T("正在载入数据…")}</span>`;
+  if (!deptByAid) { deptByAid = new Map(); DEPT.people.forEach((p, k) => { if (p[2]) deptByAid.set(p[2], k); }); }
+  const sByName = new Map(S.map((s, i) => [s[1], i]));
+  let h = '';
+  for (const sl of W2.kfl[j]) {
+    let d; try { d = await (await fetch(`kfsl/${encodeURIComponent(sl)}.json`)).json(); } catch (e) { h += `<p class="note">${T("数据载入失败：")}${esc(sl)}</p>`; continue; }
+    const who = r => { const [, , ja, en, aid, pid, isS] = r; const nm = LANG === 'en' && en ? en : (ja || en);
+      if (isS) { const si = sByName.get(ja) ?? sByName.get(en); return si != null ? slink(si) : esc(nm); }
+      if (pid != null && byBgm.has(pid)) return plink(byBgm.get(pid));
+      if (aid && deptByAid.has(aid)) return dlink(deptByAid.get(aid));
+      return aid ? `<a href="https://keyframe-staff-list.com/person/${encodeURIComponent(aid)}" target="_blank" rel="noopener">${esc(nm)}</a>` : esc(nm); };
+    const cats = new Map(); for (const r of d.rows) { if (!cats.has(r[0])) cats.set(r[0], []); cats.get(r[0]).push(r); }
+    const multi = d.menus.length > 1;
+    h += `${W2.kfl[j].length > 1 ? `<p class="small" style="margin:8px 0 2px"><b>${esc(d.t)}</b></p>` : ''}<p class="note" style="margin:2px 0 6px">${d.rows.length} ${T("条署名")}${d.au ? ` · ${T("整理")}：${esc(d.au)}` : ''} · ${kfslLink(sl)}</p>`;
+    h += [...cats.entries()].map(([cat, rows]) => {
+      const byRole = new Map(); for (const r of rows) { if (!byRole.has(r[1])) byRole.set(r[1], []); byRole.get(r[1]).push(r); }
+      return `<details style="margin:3px 0"><summary class="small" style="cursor:pointer;min-height:32px"><b>${esc(cat)}</b> <span class="mute">${rows.length}</span></summary><div class="tbl"><table class="small"><tbody>${[...byRole.entries()].map(([role, rs]) =>
+        `<tr><td style="white-space:nowrap;color:var(--mute)">${esc(role)}</td><td>${rs.map(r => `${who(r)}${r[7] ? ` <span class="tag">${T("未署名")}</span>` : ''}${multi && r[8].length < d.menus.length ? ` <span class="mute">(${r[8].map(e => esc(d.menus[e])).join(', ')})</span>` : ''}`).join(T("、"))}</td></tr>`).join('')}</tbody></table></div></details>`;
+    }).join('');
+  }
+  box.innerHTML = h;
+}
+
 // ---------- load ----------
 (async () => {
   let got = 0; const total = 13.2e6;
@@ -969,6 +1000,7 @@ function showDeptShared(q) {
     $('load').textContent = `${T("数据截至")} ${INS.meta.dump.replace('dump-', '')}${T("（Bangumi 官方导出）")}`;
     if (INS.meta.built) TODAY = INS.meta.built;
     for (const r of W2.tbd || []) { r[3] = TBD; W.push(r); }
+    for (const r of W2.kw || []) W.push(r);  // ufotable works known only from KFSL (game animation, CMs, MVs, specials)
     if (LANG === 'en') try { NEN = await getJSON('names_en.json', () => {}); } catch (e) {}
     init();
   } catch (e) { $('load').textContent = T("数据载入失败：") + e.message; console.error(e); }

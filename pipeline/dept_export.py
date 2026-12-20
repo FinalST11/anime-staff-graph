@@ -9,8 +9,11 @@ people = []
 for k in keys:
     v = X['dpeople'][k]; people.append([v['ja'] or v['en'], v['en'] or '', v['aid'] or '', PI.get(v['pid'], -1) if v['pid'] is not None else -1])
 works = {}
+W2 = json.load(open('/home/claude/site2/works2.json'))
+slugj = {sl: int(j) for j, sls in W2.get('kfl', {}).items() for sl in sls}
 for sid, d in X['dept'].items():
-    if sid in WI: works[str(WI[sid])] = {k: [KI[x] for x in l] for k, l in d.items()}
+    j = WI.get(sid) if isinstance(sid, int) else slugj.get(sid[5:])
+    if j is not None: works[str(j)] = {k: [KI[x] for x in l] for k, l in d.items()}
 # before someone's first 作画监督 credit: the 作监 they most often shared an episode with (kept only if >=60% of >=3 episodes)
 import collections
 B = pickle.load(open('/home/claude/work/base_merged.pkl', 'rb')); G = [k for k, _ in B['GROUPS']]; AD, KA = 1 << G.index('ad'), 1 << G.index('ka')
