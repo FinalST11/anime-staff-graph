@@ -1,0 +1,187 @@
+{
+ "A_pairs_total": 12625582,
+ "A_pairs_only_big_works": 0.9403079398636831,
+ "A_pairs_one_work": 0.7340361814607833,
+ "A_samples": {
+  "中山龙": {
+   "raw": [
+    "田中宏纪",
+    "林隆祥",
+    "吉原达矢",
+    "佐藤利幸",
+    "岩泽亨",
+    "平山宽菜",
+    "河野敏弥",
+    "御所园翔太",
+    "小泽和则",
+    "Moaang"
+   ],
+   "newman": [
+    "田中宏纪",
+    "木曾勇太",
+    "斋藤敦史",
+    "岩泽亨",
+    "齐田博之",
+    "千叶道德",
+    "おだし",
+    "率华",
+    "Gem",
+    "高桥瑞纪"
+   ],
+   "close": [
+    "田中宏纪",
+    "林隆祥",
+    "齐田博之",
+    "河野敏弥",
+    "榎户骏",
+    "坂诘嵩仁",
+    "伊藤公规",
+    "清水贵子",
+    "矢岛阳介",
+    "木曾勇太"
+   ],
+   "overlap_raw_newman": 2,
+   "overlap_raw_close": 3
+  },
+  "名仓靖博": {
+   "raw": [
+    "伊藤良明",
+    "松原理惠",
+    "阿部严一朗",
+    "渡边明夫",
+    "山村洋贵",
+    "小森良",
+    "青木聪（SHAFT）",
+    "砂田茂树",
+    "林隆祥",
+    "上野麻美"
+   ],
+   "newman": [
+    "广濑清志",
+    "小针裕子",
+    "新井浩一",
+    "桥本敬史",
+    "桥本晋治",
+    "吉边尚希",
+    "坂田骏",
+    "江藤慎一郎",
+    "伊藤良明",
+    "松原理惠"
+   ],
+   "close": [
+    "山村洋贵",
+    "坂田骏",
+    "伊藤良明",
+    "增田敏彦",
+    "针金屋英郎",
+    "吉冈春野",
+    "宫岛仁志",
+    "西垣庄子",
+    "Nick Mckergow",
+    "村越麻海"
+   ],
+   "overlap_raw_newman": 2,
+   "overlap_raw_close": 2
+  }
+ },
+ "B_test_pairs": 6370963,
+ "B_pos_any": 0.1829037462625352,
+ "B_pos_close": 0.07617231492319136,
+ "B_single": {
+  "raw count": {
+   "auc_any": 0.582,
+   "auc_close": 0.6125,
+   "p10_any": 0.4807,
+   "p10_close": 0.2875
+  },
+  "newman (size-discounted)": {
+   "auc_any": 0.5523,
+   "auc_close": 0.5862,
+   "p10_any": 0.4119,
+   "p10_close": 0.2524
+  },
+  "small-work count": {
+   "auc_any": 0.541,
+   "auc_close": 0.5737,
+   "p10_any": 0.3947,
+   "p10_close": 0.2399
+  },
+  "key-key count": {
+   "auc_any": 0.5491,
+   "auc_close": 0.5867,
+   "p10_any": 0.407,
+   "p10_close": 0.2651
+  },
+  "hierarchy count": {
+   "auc_any": 0.5615,
+   "auc_close": 0.6712,
+   "p10_any": 0.4024,
+   "p10_close": 0.3229
+  },
+  "distinct studios": {
+   "auc_any": 0.5671,
+   "auc_close": 0.5936,
+   "p10_any": 0.4431,
+   "p10_close": 0.2576
+  },
+  "recent (last 3y) count": {
+   "auc_any": 0.6909,
+   "auc_close": 0.6902,
+   "p10_any": 0.5362,
+   "p10_close": 0.3207
+  }
+ },
+ "B_models": {
+  "y_any|old model features (cnt,newman,recency)": {
+   "auc": 0.7131,
+   "p10": 0.5359,
+   "coef": {
+    "cnt": 1.108,
+    "newman": -0.98,
+    "recency(-last)": -0.091,
+    "rec3": 0.91
+   }
+  },
+  "y_any|all edge features": {
+   "auc": 0.7157,
+   "p10": 0.5437,
+   "coef": {
+    "cnt": 0.804,
+    "newman": -0.562,
+    "small": -0.089,
+    "kk": 0.147,
+    "hier": -0.012,
+    "same": 0.316,
+    "nstu": -0.05,
+    "recency(-last)": -0.092,
+    "rec3": 0.908
+   }
+  },
+  "y_close|old model features (cnt,newman,recency)": {
+   "auc": 0.7079,
+   "p10": 0.3285,
+   "coef": {
+    "cnt": 0.76,
+    "newman": 0.134,
+    "recency(-last)": -0.099,
+    "rec3": 0.75
+   }
+  },
+  "y_close|all edge features": {
+   "auc": 0.7495,
+   "p10": 0.4051,
+   "coef": {
+    "cnt": -0.317,
+    "newman": 0.266,
+    "small": 0.024,
+    "kk": 1.15,
+    "hier": 0.937,
+    "same": 0.57,
+    "nstu": 0.053,
+    "recency(-last)": -0.094,
+    "rec3": 0.807
+   }
+  }
+ },
+ "B_npersons": 10899
+}
