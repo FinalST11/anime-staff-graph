@@ -135,7 +135,7 @@ document.addEventListener('click', e => {
   if (!e.target.closest('#search')) $('sug').style.display = 'none';
 });
 $('lens').addEventListener('change', () => { lens = $('lens').value; if (mode === 's' && focus != null) { draw(); renderStudio(focus); } });
-for (const id of ['range', 'rolef', 'topn', 'sameep']) $(id).addEventListener('change', () => { if (focus != null) { draw(); panel(); } });
+for (const id of ['range', 'rolef', 'topn', 'sameep', 'rel']) $(id).addEventListener('change', () => { if (focus != null) { draw(); panel(); } });
 function route() {
   const h = location.hash.match(/^#([pswk])-(-?\d+)$/); if (!h) return false;
   if (h[1] === 'k' && DEPT.people[+h[2]]) { if (mode !== 'k' || +h[2] !== focus) setDept(+h[2], false, true); return true; }
@@ -193,8 +193,30 @@ function toggleWatch(i) {
 }
 
 // ---------- ego network ----------
+// ---------- what a staff-to-staff link means ----------
+// strength: each shared credit counts 1/(people credited on that work − 1), so a credit among a few recorded main staff
+// weighs more than one among hundreds on a big film (backtests: this predicts real re-collaboration and gives better teams)
+// type: describes the relationship from the two people's roles on the shared work; descriptive only, not used for ranking
+const KEYM = () => G.reduce((m, g, b) => ['dir', 'comp', 'cd', 'cad', 'music', 'art', 'color', 'photo', 'sound', 'script', 'cg', 'edit'].includes(g[0]) ? m | (1 << b) : m, 0);
+const gb = (...ks) => ks.reduce((m, k) => m | (1 << G.findIndex(g => g[0] === k)), 0);
+let RB = null;
+function relType(a, b) {
+  if (!RB) RB = { key: KEYM(), top: gb('dir', 'adir'), sbep: gb('ep', 'sb'), ad: gb('ad', 'cad'), ka: gb('ka', 'ka2'), cd: gb('cd'), same: gb('ka', 'ka2', 'ad', 'ep', 'sb') };
+  if ((a & RB.key) && (b & RB.key)) return 'kk';
+  const h = (x, y) => ((x & RB.top) && (y & RB.sbep)) || ((x & RB.ad) && (y & RB.ka)) || ((x & RB.cd) && (y & RB.ad));
+  if (h(a, b) || h(b, a)) return 'hier';
+  if (a & b & RB.same) return 'same';
+  return 'other';
+}
+function myMask(j, f) { const fl = W[j][6]; for (let k = 0; k < fl.length; k += 2) if (fl[k] === f) return fl[k + 1]; return 0; }
+const REL = { kk: '主创搭档', hier: '同作品中的上下级职位', same: '同部门', other: '其他' };
+const RCOL = { kk: '#D23A2A', hier: '#2B5EC2', same: '#3E8E4F', other: '#9AA0A6' };
+// label = the most significant relationship the pair has had (key partners > senior/junior > same department); counts of each are in the tooltip
+const domRel = o => ['kk', 'hier', 'same'].find(t => o.ty[t] > 0) || 'other';
+const relText = o => ['kk', 'hier', 'same', 'other'].filter(t => o.ty[t]).map(t => `${T(REL[t])} ${o.ty[t]}`).join(' · ');
+
 function ego(f) {
-  const [ya, yb] = $('range').value.split('-').map(Number), rf = +$('rolef').value, N = +$('topn').value, se = $('sameep').checked;
+  const [ya, yb] = $('range').value.split('-').map(Number), rf = +$('rolef').value, N = +$('topn').value, se = $('sameep').checked, rel = $('rel').value;
   const cnt = new Map();
   for (const [j] of pw[f]) {
     const y = wyear(j); if (y < ya || y > yb) continue;
@@ -202,13 +224,16 @@ function ego(f) {
     for (let k = 0; k < fl.length; k += 2) {
       const p = fl[k]; if (p === f || (rf && !(fl[k + 1] & rf))) continue;
       if (se) { const e = sameEps(j, f, p); if (e && !e.length) continue; }
-      let o = cnt.get(p); if (!o) cnt.set(p, o = { n: 0, last: 0, w: [] });
-      o.n++; o.last = Math.max(o.last, y); o.w.push(j);
+      const ty = relType(myMask(j, f), fl[k + 1]);
+      if (rel !== 'all' && ty !== rel) continue;
+      let o = cnt.get(p); if (!o) cnt.set(p, o = { n: 0, v: 0, last: 0, w: [], ty: { kk: 0, hier: 0, same: 0, other: 0 }, tw: { kk: 0, hier: 0, same: 0, other: 0 } });
+      const wt = 1 / Math.max(1, fl.length / 2 - 1);  // a credit shared with fewer people counts more
+      o.n++; o.v += wt; o.last = Math.max(o.last, y); o.w.push(j); o.ty[ty]++; o.tw[ty] += wt;
     }
   }
-  const alters = [...cnt.entries()].sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last).slice(0, N);
+  const alters = [...cnt.entries()].sort((a, b) => b[1].v - a[1].v || b[1].n - a[1].n).slice(0, N);
   const sets = new Map(alters.map(([p]) => [p, new Set(pw[p].filter(([j]) => { const y = wyear(j); return y >= ya && y <= yb; }).map(x => x[0]))]));
-  const links = alters.map(([p, o]) => ({ source: f, target: p, n: o.n, ego: true }));
+  const links = alters.map(([p, o]) => ({ source: f, target: p, n: o.n, v: o.v, ego: true, ty: domRel(o) }));
   for (let a = 0; a < alters.length; a++) for (let b = a + 1; b < alters.length; b++) {
     const A = sets.get(alters[a][0]), B = sets.get(alters[b][0]); let n = 0;
     const [sm, lg] = A.size < B.size ? [A, B] : [B, A]; for (const x of sm) if (lg.has(x)) n++;
@@ -224,8 +249,8 @@ function render(sp) {
   const w = el.clientWidth, h = el.clientHeight;
   svg.attr('viewBox', `0 0 ${w} ${h}`).selectAll('*').remove();
   if (sim) sim.stop();
-  const nodes = [{ id: sp.focal, n: 0, focal: true, fx: w / 2, fy: h / 2 }, ...sp.alters.map(([id, o], k) => ({ id, n: o.n, last: o.last, rank: k }))];
-  const maxN = Math.max(1, ...sp.alters.map(a => a[1].n));
+  const nodes = [{ id: sp.focal, n: 0, focal: true, fx: w / 2, fy: h / 2 }, ...sp.alters.map(([id, o], k) => ({ id, n: o.v ?? o.n, cnt: o.n, last: o.last, rank: k }))];
+  const maxN = Math.max(1, ...sp.alters.map(a => a[1].v ?? a[1].n)), maxL = Math.max(1e-9, ...sp.links.filter(l => l.ego).map(l => l.v ?? l.n));
   const r = d => d.focal ? 16 : 4 + 10 * Math.sqrt(d.n / maxN);
   const links = sp.links.map(l => ({ ...l }));
   const R = Math.min(w, h) / 2 - 36, cx = w / 2, cy = h / 2, kx = Math.max(1, (w / 2 - 56) / R), ky = Math.max(1, (h / 2 - 30) / R);
@@ -247,7 +272,7 @@ function render(sp) {
   const ls = gl.selectAll('path').data(links).join('path').attr('fill', 'none')
     .attr('stroke', ecol).attr('stroke-opacity', d => d.ego ? (sp.ecol ? .6 : .45) : .3)
     .attr('marker-mid', d => d.dir ? marker(ecol(d)) : null)
-    .attr('stroke-width', d => d.ego ? 1 + 4 * d.n / maxN : 1).style('cursor', d => d.ego ? 'pointer' : 'default')
+    .attr('stroke-width', d => d.ego ? 1 + 4 * (d.v ?? d.n) / maxL : 1).style('cursor', d => d.ego ? 'pointer' : 'default')
     .on('click', (e, d) => d.ego && sp.onEdge(typeof d.target === 'object' ? d.target.id : d.target));
   const ns = gn.selectAll('circle').data(nodes).join('circle')
     .attr('r', r).attr('fill', d => sp.color(d.id)).attr('stroke', d => d.focal ? '#23262A' : '#fff').attr('stroke-width', d => d.focal ? 2.5 : 1.5)
@@ -341,9 +366,10 @@ function draw() {
   const TS = teamScale(p => P[p][3], E.alters.map(a => a[0]), f);
   
   $('teams').innerHTML = E.alters.length ? TS.legend : `<span class="mute small">${+$('rolef').value ? T("这个时间范围内没有担任此职位的合作者。") : T("这个时间范围内没有共同署名记录。")}</span>`;
-  render({ focal: f, alters: E.alters, links: E.links, color: p => TS.col(P[p][3]), label: pname, aria: pfull,
+  if (E.alters.length) $('teams').innerHTML += `<span class="mute small" style="margin-left:8px">${T("线")}：</span>` + ['kk', 'hier', 'same', 'other'].map(t => `<span class="small" style="white-space:nowrap"><span style="display:inline-block;width:14px;height:3px;background:${RCOL[t]};vertical-align:middle;margin:0 4px 0 6px"></span>${esc(T(REL[t]))}</span>`).join('');
+  render({ focal: f, alters: E.alters, links: E.links, color: p => TS.col(P[p][3]), label: pname, aria: pfull, ecol: l => l.ego ? RCOL[l.ty] : '#C9CCC6',
     onNode: setFocus, onEdge: showShared,
-    tip: d => `<b>${esc(pfull(d.id))}</b><br>${esc(roles(P[d.id][7]).slice(0, 4).join(' / '))}<br>${d.focal ? '' : `${T("共同署名")} ${d.n} ${T("部，最近")} ${d.last} ${T("年")}<br>`}<span class="mute">${esc(teamName(P[d.id][3]))}</span>` });
+    tip: d => { const o = E.cnt.get(d.id); return `<b>${esc(pfull(d.id))}</b><br>${esc(roles(P[d.id][7]).slice(0, 4).join(' / '))}<br>${d.focal ? '' : `${T("共同署名")} ${o.n} ${T("部，最近")} ${o.last} ${T("年")} · ${T("合作强度")} ${o.v.toFixed(2)}<br>${relText(o)}<br>`}<span class="mute">${esc(teamName(P[d.id][3]))}</span>`; } });
   draw.E = E;
 }
 
@@ -636,8 +662,9 @@ function renderSide(i) {
   if (upcoming.length) h += `<div class="sec"><h3>${T("已公布的未来作品")}</h3><ul class="wlist">${wl(upcoming)}</ul></div>`;
   h += `<div class="sec"><h3>${T("最近作品")}</h3><ul class="wlist">${wl(recent)}</ul></div>`;
   if (stop.length) h += `<div class="sec"><h3>${T("常合作的制作公司")}</h3>${stop.map(([s, n]) => `<div class="row"><div>${slink(s)}<div class="barbox"><div class="bar" style="width:${n / stop[0][1] * 100}%"></div></div></div><span>${n} ${T("部")}</span></div>`).join('')}</div>`;
-  if (E && E.alters.length) h += `<div class="sec"><h3>${T("共同署名最多（")}${E.ya}–${E.yb}${T("）")}</h3>${E.alters.slice(0, 8).map(([q, o]) => `<div class="row"><div>${plink(q)} <span class="mute small">${esc(roles(P[q][7]).slice(0, 2).join('/'))}</span></div><button class="lnk small" data-shared="${q}">${o.n} ${T("部 · 最近")} ${o.last}</button></div>`).join('')}</div>`;
+  if (E && E.alters.length) h += `<div class="sec"><h3 title="${esc(T("按合作强度排序：同一条署名里人越少，这次合作分量越重。"))}">${T("合作最紧密（")}${E.ya}–${E.yb}${T("）")}</h3>${E.alters.slice(0, 8).map(([q, o]) => `<div class="row"><div>${plink(q)} <span class="mute small">${esc(T(REL[domRel(o)]))}</span></div><button class="lnk small" data-shared="${q}">${o.n} ${T("部 · 最近")} ${o.last}</button></div>`).join('')}</div>`;
   if (!deptFirst) h += deptForPerson(i);
+  h += mentorHTML(i);
   h += `<div id="shared"></div>`;
   h += predHTML(i, pr);
   $('side').innerHTML = h;
@@ -871,6 +898,15 @@ function deptIndex() {
   return dpw;
 }
 const dByP = () => { if (!deptIndex.byP) { deptIndex.byP = new Map(); DEPT.people.forEach((p, k) => { if (p[3] >= 0) deptIndex.byP.set(p[3], k); }); } return deptIndex.byP; };
+function mentorHTML(i) {
+  const M = DEPT?.mentor; if (!M) return '';
+  const me = M[i], mine = Object.entries(M).filter(([, v]) => v[0] === i);
+  if (!me && !mine.length) return '';
+  let h = `<div class="sec"><h3>${T("同集作监关系")} <span class="mute small">${T("ufotable 逐集数据")}</span></h3>`;
+  if (me) h += `<p class="small" style="margin:4px 0">${T("升任作监前，最常同集的作监")}：${plink(me[0])}（${me[2]} ${T("集中的")} ${me[1]} ${T("集")}）</p>`;
+  if (mine.length) h += `<p class="small" style="margin:4px 0">${T("在同集担任作监、后来也升任作监的人")}：${mine.map(([k, v]) => `${plink(+k)}（${v[3]}）`).join(T("、"))}</p>`;
+  return h + `</div>`;
+}
 function deptForWork(j) {
   const d = DEPT.works[j]; if (!d) return '';
   return `<div class="sec"><h3>${T("其他部门")} <span class="mute small">${T("仅 KFSL 记录")}</span></h3>` + DEPTS.filter(x => d[x]).map(x =>

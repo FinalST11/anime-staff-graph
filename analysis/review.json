@@ -1,0 +1,87 @@
+{
+ "1_small_share": {
+  "TV": {
+   "works": 3781,
+   "median_staff": 24.0,
+   "share_le60": 0.655
+  },
+  "剧场版": {
+   "works": 1708,
+   "median_staff": 2.0,
+   "share_le60": 0.891
+  },
+  "OVA": {
+   "works": 405,
+   "median_staff": 9.0,
+   "share_le60": 0.963
+  },
+  "WEB": {
+   "works": 3385,
+   "median_staff": 2.0,
+   "share_le60": 0.953
+  }
+ },
+ "1_key_role_share_of_credits": {
+  "tv_le60": 0.579,
+  "tv_gt60": 0.217
+ },
+ "2_target_small<=30": {
+  "raw cnt+recency": {
+   "auc": 0.7819,
+   "p10": 0.2108
+  },
+  "+size-discounted": {
+   "auc": 0.8359,
+   "p10": 0.2269
+  },
+  "+all role features": {
+   "auc": 0.8364,
+   "p10": 0.2342
+  }
+ },
+ "2_target_small<=60": {
+  "raw cnt+recency": {
+   "auc": 0.738,
+   "p10": 0.2407
+  },
+  "+size-discounted": {
+   "auc": 0.7632,
+   "p10": 0.2513
+  },
+  "+all role features": {
+   "auc": 0.7651,
+   "p10": 0.2598
+  }
+ },
+ "2_target_small<=100": {
+  "raw cnt+recency": {
+   "auc": 0.7239,
+   "p10": 0.3412
+  },
+  "+size-discounted": {
+   "auc": 0.7317,
+   "p10": 0.3426
+  },
+  "+all role features": {
+   "auc": 0.7304,
+   "p10": 0.3503
+  }
+ },
+ "3_team_lift (mean of 3 seeds)": {
+  "raw": {
+   "any": 1.85,
+   "small<=60": 2.96,
+   "big>150": 1.54
+  },
+  "size-discounted (current)": {
+   "any": 2.35,
+   "small<=60": 3.23,
+   "big>150": 2.06
+  },
+  "typed": {
+   "any": 1.72,
+   "small<=60": 2.8,
+   "big>150": 1.42
+  }
+ }
+}
