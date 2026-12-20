@@ -15,13 +15,13 @@ shutil.rmtree(f'{SITE}/kfsl', ignore_errors=True); os.makedirs(f'{SITE}/kfsl')  
 for slug in sorted(L):
     v = L[slug]
     with open(f'{SITE}/kfsl/{slug}.json', 'w') as fh:  # full table, loaded on demand
-        json.dump(dict(t=v['t'], n=v['n'], f=v['f'], d=v['d'], au=v['au'], menus=v['menus'], rows=[[r[0], r[1], r[3], r[4], r[5], r[6], r[7], r[8], r[9]] for r in v['rows']]), fh, ensure_ascii=False, separators=(',', ':'))
+        json.dump(dict(t=v['t'], n=v['n'], f=v['f'], d=v['d'], au=v['au'], menus=v['menus'], rows=[[r[0], r[1], r[3], r[4], r[5], r[6], r[7], r[8], r[9]] + ([1] if len(r) > 10 and r[10] else []) for r in v['rows']]), fh, ensure_ascii=False, separators=(',', ':'))
     if v['sid'] is not None:
         if v['sid'] in WI: kfl[WI[v['sid']]].append(slug)
         continue
     j = base + len(kw); kfl[j].append(slug)
     tot = collections.defaultdict(int); per = [collections.defaultdict(int) for _ in v['menus']]
-    for cat, role, groups, ja, en, aid, pid, isS, nc, eps in v['rows']:
+    for cat, role, groups, ja, en, aid, pid, isS, nc, eps, *_ in v['rows']:
         if isS or nc or not groups or pid not in PI: continue
         m = sum(BIT[g] for g in groups); tot[PI[pid]] |= m
         for e in eps: per[e][PI[pid]] |= m

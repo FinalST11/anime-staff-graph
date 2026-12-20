@@ -984,7 +984,7 @@ async function showFull(j) {
     h += [...cats.entries()].map(([cat, rows]) => {
       const byRole = new Map(); for (const r of rows) { if (!byRole.has(r[1])) byRole.set(r[1], []); byRole.get(r[1]).push(r); }
       return `<details style="margin:3px 0"><summary class="small" style="cursor:pointer;min-height:32px"><b>${esc(cat)}</b> <span class="mute">${rows.length}</span></summary><div class="tbl"><table class="small"><tbody>${[...byRole.entries()].map(([role, rs]) =>
-        `<tr><td style="white-space:nowrap;color:var(--mute)">${esc(role)}</td><td>${rs.map(r => `${who(r)}${r[7] ? ` <span class="tag">${T("未署名")}</span>` : ''}${multi && r[8].length < d.menus.length ? ` <span class="mute">(${r[8].map(e => esc(d.menus[e])).join(', ')})</span>` : ''}`).join(T("、"))}</td></tr>`).join('')}</tbody></table></div></details>`;
+        `<tr><td style="white-space:nowrap;color:var(--mute)">${esc(role)}</td><td>${rs.map(r => `${who(r)}${r[7] ? ` <span class="tag">${T("未署名")}</span>` : ''}${r[9] ? ` <span class="tag" style="border-color:var(--pink);color:var(--pink)" title="${esc(T("KFSL 原表此条有误，不计入关系图"))}">${T("存疑")}</span>` : ''}${multi && r[8].length < d.menus.length ? ` <span class="mute">(${r[8].map(e => esc(d.menus[e])).join(', ')})</span>` : ''}`).join(T("、"))}</td></tr>`).join('')}</tbody></table></div></details>`;
     }).join('');
   }
   box.innerHTML = h;

@@ -59,6 +59,8 @@ def pick(cands, sid):
     if ufo_cred[c[0]] > 0 and (len(c) == 1 or ufo_cred[c[0]] > ufo_cred[c[1]]): return c[0], False
     return None, True
 
+SUS = {(x['slug'], x.get('menu'), x['role'], x['name']) for x in json.load(open('/home/claude/work/kfsl_suspect.json', encoding='utf-8'))}
+def suspect(slug, menu, role, st): return any((slug, mm, role, st.get(k) or '') in SUS for mm in (menu, None) for k in ('ja', 'en'))
 stats = collections.Counter(); ambiguous = collections.Counter(); kpersons = {}
 aid2pid = {}; eps = {}; added = collections.defaultdict(set); authors = {}
 for w in use:
@@ -67,7 +69,7 @@ for w in use:
     authors[sid] = authors.get(sid, []) + [dict(slug=w['slug'], author=d.get('author', ''), title=meta['title'])]
     ep_rows = collections.defaultdict(lambda: collections.defaultdict(int))
     for r in rows:
-        if not r['groups'] or r['nc']: continue
+        if not r['groups'] or r['nc'] or suspect(w['slug'], r['ep'], r['role'], r): continue
         m = 0
         for g in r['groups']: m |= BIT[g]
         key = r['aid'] or ('n:' + norm(r['ja'] or r['en']))
@@ -115,7 +117,7 @@ dept = collections.defaultdict(lambda: collections.defaultdict(set)); dpeople = 
 for w in works:
     sid = w['sid'] if w.get('sid') else 'slug:' + w['slug']; meta, rows = parse('/home/claude/kfsl/ufo/%s.json' % w['slug'])
     for r in rows:
-        if r['groups'] or r['nc']: continue
+        if r['groups'] or r['nc'] or suspect(w['slug'], r['ep'], r['role'], r): continue
         k = dept_of(r['cat'], r['role'])
         if not k: continue
         key = r['aid'] or ('n:' + norm(r['ja'] or r['en']))
@@ -160,9 +162,10 @@ for f in sorted(glob.glob('/home/claude/kfsl/ufo/*.json')):
                     if ('id' in st and st['id'] is None and not st.get('ja')) or re.search(r'kfsl|scraper', st.get('en') or '', re.I): continue
                     isS = bool(st.get('isStudio')); nc = bool(st.get('isNC'))
                     row = dict(cat=cat.get('name', ''), role=role, groups=sorted(gs), ja=st.get('ja', ''), en=st.get('en', ''), aid=str(st.get('id') or ''))
-                    pid = None if isS else resolve(row, sid if isinstance(sid, int) else None)
-                    k = (row['cat'], role, row['ja'], row['en'], row['aid'], isS, nc)
-                    if k not in agg: agg[k] = [row['cat'], role, row['groups'], row['ja'], row['en'], row['aid'], pid, int(isS), int(nc), []]
+                    sus = suspect(slug, m.get('name', ''), role, st)  # listed as wrong: keep the text, link nobody, count nothing
+                    pid = None if (isS or sus) else resolve(row, sid if isinstance(sid, int) else None)
+                    k = (row['cat'], role, row['ja'], row['en'], row['aid'], isS, nc, sus)
+                    if k not in agg: agg[k] = [row['cat'], role, [] if sus else row['groups'], row['ja'], row['en'], row['aid'], pid, int(isS), int(nc), [], int(sus)]
                     if mi not in agg[k][9]: agg[k][9].append(mi)
     st_ = (meta.get('start') or {})
     iv = lambda x, dft: int(x) if str(x or '').strip().isdigit() else dft
